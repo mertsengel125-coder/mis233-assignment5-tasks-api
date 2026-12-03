@@ -1,7 +1,7 @@
 // Arif Mert Şengel — 2024501012
 import { assert, assertEquals, assertNotEquals } from "@std/assert";
 import { account, error, fixture, request } from "./helpers.ts";
-import { checkPassword } from "../src/auth.ts";
+import { checkPassword, tokenService } from "../src/auth.ts";
 
 Deno.test("registration normalizes email, returns safe fields and stores bcrypt", async () => {
   await using f = await fixture();
@@ -68,7 +68,8 @@ Deno.test("wrong password and unknown email have identical 401 errors", async ()
     }),
     401,
   );
-  assertEquals(a, b);
+  assertEquals(a.error, b.error);
+  assertEquals(a.issues, b.issues);
 });
 Deno.test("malformed JSON returns a common 400 error", async () => {
   await using f = await fixture();
@@ -87,9 +88,11 @@ for (const authorization of ["", "Bearer unknown", "Basic abc", "Bearer a b"]) {
     await error(await f.app.request("/api/tasks", { headers: { authorization } }), 401);
   });
 }
-Deno.test("expired sessions cannot authorize a request", async () => {
+Deno.test("expired JWT cannot authorize a request", async () => {
   await using f = await fixture();
   const user = await account(f);
-  await f.database.client.execute("UPDATE sessions SET expires_at = 1");
-  await error(await request(f, "/api/tasks", "GET", undefined, user.token), 401);
+  const expired = await tokenService(
+    "development-only-secret-not-for-production-2024501012",
+  ).sign(user.id, "user", -1);
+  await error(await request(f, "/api/tasks", "GET", undefined, expired), 401);
 });

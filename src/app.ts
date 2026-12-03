@@ -1,110 +1,544 @@
 // Arif Mert Şengel — 2024501012
-import { Hono } from "hono";
-import { and, asc, count, eq } from "drizzle-orm";
-import { z } from "zod";
+import { createRoute, OpenAPIHono, type RouteConfig, z } from "@hono/zod-openapi";
+import type { Handler } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
 import { tasks, users } from "./schema.ts";
 import {
   checkPassword,
-  createSession,
   type Env,
   hashPassword,
   requireAuth,
+  requireRole,
+  tokenService,
 } from "./auth.ts";
 import { ApiError, failure, jsonBody, parse } from "./errors.ts";
 import { Credentials, Id, NoQuery, TaskBody, TaskQuery } from "./validation.ts";
+import { developmentSecret } from "./config.ts";
+import type { Pool } from "./pool.ts";
+import type { TaskCache } from "./cache.ts";
+import { Attachments } from "./files.ts";
+import { LiveUpdates } from "./live.ts";
+import { LoginLimit } from "./rate_limit.ts";
 
-export function createApp(database: Db) {
-  const { db } = database;
-  const app = new Hono<Env>();
-  const own = (id: number, userId: number) =>
-    and(eq(tasks.id, id), eq(tasks.userId, userId));
+export type RequestLog = {
+  method: string;
+  path: string;
+  status: number;
+  ms: number;
+  requestId: string;
+};
+export type AppOptions = {
+  secret?: string;
+  now?: () => number;
+  pool?: Pool<Db>;
+  cache?: TaskCache;
+  attachments?: Attachments;
+  live?: LiveUpdates;
+  log?: (entry: RequestLog) => void;
+};
+const ErrorSchema = z.object({
+  error: z.string(),
+  issues: z.array(z.object({
+    path: z.array(z.union([z.string(), z.number()])),
+    message: z.string(),
+  })),
+  requestId: z.string(),
+});
+const TaskSchema = z.object({
+  id: z.number().int(),
+  userId: z.number().int(),
+  title: z.string(),
+  status: z.enum(["todo", "in-progress", "done"]),
+  priority: z.enum(["low", "medium", "high"]),
+  createdAt: z.number().int(),
+  dueDate: z.number().nullable(),
+  deletedAt: z.number().nullable(),
+  completedAt: z.number().nullable(),
+  attachment: z.string().nullable(),
+});
+const json = (schema: z.ZodType) => ({ "application/json": { schema } });
+const issues = (err: z.ZodError) =>
+  err.issues.map((i) => ({
+    path: i.path.map((p) => typeof p === "symbol" ? String(p) : p),
+    message: i.message,
+  }));
+export function createApp(database: Db, options: AppOptions = {}) {
+  const now = options.now ?? Date.now,
+    tokens = tokenService(options.secret ?? developmentSecret, now);
+  const files = options.attachments ?? new Attachments("./uploads");
+  const live = options.live ?? new LiveUpdates(), limit = new LoginLimit(now);
+  const app = new OpenAPIHono<Env>({
+    defaultHook: (result, c) => {
+      if (!result.success) {
+        return failure(c, 400, "validation failed", issues(result.error));
+      }
+    },
+  });
+  app.use("*", async (c, next) => {
+    const start = performance.now(), requestId = crypto.randomUUID();
+    c.set("requestId", requestId);
+    c.set("database", database);
+    c.header("x-request-id", requestId);
+    await next();
+    const entry = {
+      method: c.req.method,
+      path: c.req.path,
+      status: c.res.status,
+      ms: Math.round(performance.now() - start),
+      requestId,
+    };
+    (options.log ?? ((line) => console.log(JSON.stringify(line))))(entry);
+  });
   app.onError((err, c) => {
+    if (err instanceof HTTPException) return failure(c, err.status, err.status === 400 ? "invalid JSON body" : err.message);
     if (err instanceof z.ZodError) {
-      return failure(
-        c,
-        400,
-        "validation failed",
-        err.issues.map((i) => ({
-          path: i.path.map((p) => typeof p === "symbol" ? String(p) : p),
-          message: i.message,
-        })),
-      );
+      return failure(c, 400, "validation failed", issues(err));
     }
     if (err instanceof ApiError) return failure(c, err.status, err.message);
-    console.error(JSON.stringify({ event: "internal_error", name: err.name }));
     return failure(c, 500, "internal error");
   });
-  app.get("/health", (c) => c.json({ ok: true }));
-  app.post("/auth/register", async (c) => {
-    parse(NoQuery, c.req.query());
-    const body = parse(Credentials, await jsonBody(c));
-    const existing = await db.select({ id: users.id }).from(users).where(
-      eq(users.email, body.email),
-    );
-    if (existing.length) throw new ApiError(409, "email already registered");
-    const passwordHash = await hashPassword(body.password);
-    const [user] = await db.insert(users).values({ email: body.email, passwordHash })
-      .onConflictDoNothing({ target: users.email }).returning({
-        id: users.id,
-        email: users.email,
-      });
-    if (!user) throw new ApiError(409, "email already registered");
-    return c.json(user, 201);
-  });
-  app.post("/auth/login", async (c) => {
-    parse(NoQuery, c.req.query());
-    const body = parse(Credentials, await jsonBody(c));
-    const [user] = await db.select().from(users).where(eq(users.email, body.email));
-    if (!user || !await checkPassword(body.password, user.passwordHash)) {
-      throw new ApiError(401, "invalid email or password");
+  const add = (
+    method: RouteConfig["method"],
+    path: string,
+    summary: string,
+    handler: Handler<Env>,
+    request?: RouteConfig["request"],
+    success: z.ZodType = z.object({ ok: z.boolean() }),
+    code = 200,
+    errors: number[] = [400],
+    secure = path.startsWith("/api/"),
+  ) => {
+    const responses: RouteConfig["responses"] = {
+      [code]: { description: "Success", content: json(success) },
+    };
+    for (const status of new Set([...errors, 500, ...(secure ? [401] : [])])) {
+      responses[status] = { description: `HTTP ${status}`, content: json(ErrorSchema) };
     }
-    return c.json({ token: await createSession(database, user.id) });
-  });
-  app.use("/api/*", requireAuth(database));
-  app.post("/api/tasks", async (c) => {
-    parse(NoQuery, c.req.query());
-    const body = parse(TaskBody, await jsonBody(c));
-    const [task] = await db.insert(tasks).values({ ...body, userId: c.get("userId") })
-      .returning();
-    return c.json(task, 201);
-  });
-  app.get("/api/tasks", async (c) => {
-    const { page, limit, status } = parse(TaskQuery, c.req.query());
-    const where = and(
-      eq(tasks.userId, c.get("userId")),
-      status ? eq(tasks.status, status) : undefined,
+    app.openapi(
+      createRoute({
+        method,
+        path,
+        summary,
+        request,
+        responses,
+        ...(secure ? { security: [{ Bearer: [] }] } : {}),
+      }),
+      handler,
     );
-    const items = await db.select().from(tasks).where(where).orderBy(asc(tasks.id))
-      .limit(limit).offset((page - 1) * limit);
-    const [result] = await db.select({ total: count() }).from(tasks).where(where);
-    return c.json({ items, page, limit, total: result.total });
+  };
+  const empty = { query: NoQuery };
+  const byId = {
+    params: z.object({ id: z.string().regex(/^[1-9]\d*$/) }),
+    query: NoQuery,
+  };
+  const body = {
+    body: { required: true, content: { "application/json": { schema: TaskBody } } },
+  };
+  const credentials = {
+    query: NoQuery,
+    body: { required: true, content: { "application/json": { schema: Credentials } } },
+  };
+  const own = (id: number, userId: number, deleted = false) =>
+    and(
+      eq(tasks.id, id),
+      eq(tasks.userId, userId),
+      deleted ? isNotNull(tasks.deletedAt) : isNull(tasks.deletedAt),
+    );
+  const changed = async (
+    userId: number,
+    type: string,
+    task: typeof tasks.$inferSelect,
+  ) => {
+    await options.cache?.invalidate(userId, task.id);
+    live.publish(userId, type, task);
+  };
+  add(
+    "get",
+    "/health",
+    "Required public health check",
+    (c) => c.json({ ok: true }),
+    empty,
+  );
+  add("get", "/healthz", "Process liveness", (c) => c.json({ ok: true }), empty);
+  add(
+    "get",
+    "/readyz",
+    "Database readiness",
+    async (c) => {
+      try {
+        await database.client.execute("SELECT 1");
+        return c.json({ ready: true });
+      } catch {
+        return failure(c, 503, "database not ready");
+      }
+    },
+    empty,
+    z.object({ ready: z.boolean() }),
+    200,
+    [400, 503],
+  );
+  add(
+    "post",
+    "/auth/register",
+    "Register a user and welcome task atomically",
+    async (c) => {
+      const input = parse(Credentials, await jsonBody(c));
+      const passwordHash = await hashPassword(input.password);
+      const user = await database.db.transaction(async (tx) => {
+        const [created] = await tx.insert(users).values({
+          email: input.email,
+          passwordHash,
+        })
+          .onConflictDoNothing({ target: users.email }).returning({
+            id: users.id,
+            email: users.email,
+          });
+        if (!created) throw new ApiError(409, "email already registered");
+        await tx.insert(tasks).values({
+          userId: created.id,
+          title: "Welcome to MIS233!",
+        });
+        return created;
+      });
+      return c.json(user, 201);
+    },
+    credentials,
+    z.object({ id: z.number(), email: z.email() }),
+    201,
+    [400, 409],
+  );
+  add(
+    "post",
+    "/auth/login",
+    "Log in with a one-hour JWT",
+    async (c) => {
+      const input = parse(Credentials, await jsonBody(c));
+      const retry = limit.retryAfter(input.email);
+      if (retry) {
+        c.header("Retry-After", String(retry));
+        throw new ApiError(429, "too many login attempts");
+      }
+      const [user] = await database.db.select().from(users).where(
+        eq(users.email, input.email),
+      );
+      if (!user || !await checkPassword(input.password, user.passwordHash)) {
+        limit.failed(input.email);
+        throw new ApiError(401, "invalid email or password");
+      }
+      limit.clear(input.email);
+      return c.json({ token: await tokens.sign(user.id, user.role) });
+    },
+    credentials,
+    z.object({ token: z.string() }),
+    200,
+    [400, 401, 429],
+  );
+
+  app.use("/api/*", requireAuth(tokens));
+  // Tasks borrow one connection for the entire request and always return it.
+  app.use("/api/*", async (c, next) => {
+    if (options.pool && /^\/api\/tasks(?:\/|$)/.test(c.req.path)) {
+      await options.pool.use(async (db) => {
+        c.set("database", db);
+        await next();
+      });
+    } else await next();
   });
-  app.get("/api/tasks/:id", async (c) => {
-    parse(NoQuery, c.req.query());
-    const id = parse(Id, c.req.param("id"));
-    const [task] = await db.select().from(tasks).where(own(id, c.get("userId")));
-    if (!task) throw new ApiError(404, "not found");
-    return c.json(task);
+  app.use("/api/admin/*", requireRole("admin"));
+  add(
+    "get",
+    "/api/admin/users",
+    "List safe user fields (admin only)",
+    async (c) => {
+      return c.json(
+        await database.db.select({ id: users.id, email: users.email, role: users.role })
+          .from(users).orderBy(asc(users.id)),
+      );
+    },
+    empty,
+    z.array(
+      z.object({ id: z.number(), email: z.string(), role: z.enum(["user", "admin"]) }),
+    ),
+    200,
+    [400, 403],
+  );
+  add(
+    "get",
+    "/api/me/summary",
+    "Count active tasks per status in one query",
+    async (c) => {
+      const rows = await database.db.select({ status: tasks.status, n: count() }).from(
+        tasks,
+      )
+        .where(and(eq(tasks.userId, c.get("userId")), isNull(tasks.deletedAt))).groupBy(
+          tasks.status,
+        );
+      const summary = { "todo": 0, "in-progress": 0, "done": 0 };
+      for (const row of rows) summary[row.status] = row.n;
+      return c.json(summary);
+    },
+    empty,
+    z.object({ todo: z.number(), "in-progress": z.number(), done: z.number() }),
+  );
+  add(
+    "post",
+    "/api/tasks",
+    "Create an owned task",
+    async (c) => {
+      const input = parse(TaskBody, await jsonBody(c));
+      const [task] = await c.get("database").db.insert(tasks).values({
+        ...input,
+        userId: c.get("userId"),
+        completedAt: input.status === "done" ? Math.floor(now() / 1000) : null,
+      }).returning();
+      await changed(c.get("userId"), "created", task);
+      return c.json(task, 201);
+    },
+    { ...empty, ...body },
+    TaskSchema,
+    201,
+  );
+  add(
+    "get",
+    "/api/tasks",
+    "List owned active tasks with pagination",
+    async (c) => {
+      const { page, limit, status } = parse(TaskQuery, c.req.query());
+      const db = c.get("database").db;
+      const where = and(
+        eq(tasks.userId, c.get("userId")),
+        isNull(tasks.deletedAt),
+        status ? eq(tasks.status, status) : undefined,
+      );
+      const items = await db.select().from(tasks).where(where).orderBy(asc(tasks.id))
+        .limit(limit).offset((page - 1) * limit);
+      const [total] = await db.select({ n: count() }).from(tasks).where(where);
+      return c.json({ items, page, limit, total: total.n });
+    },
+    { query: TaskQuery },
+    z.object({
+      items: z.array(TaskSchema),
+      page: z.number(),
+      limit: z.number(),
+      total: z.number(),
+    }),
+  );
+  add(
+    "get",
+    "/api/tasks/{id}",
+    "Read an owned task (60-second cache)",
+    async (c) => {
+      const id = parse(Id, c.req.param("id")), userId = c.get("userId");
+      const load = async () =>
+        (await c.get("database").db.select().from(tasks).where(own(id, userId)))[0];
+      const task = options.cache
+        ? await options.cache.get(userId, id, load)
+        : await load();
+      if (!task) throw new ApiError(404, "not found");
+      return c.json(task);
+    },
+    byId,
+    TaskSchema,
+    200,
+    [400, 404],
+  );
+  add(
+    "put",
+    "/api/tasks/{id}",
+    "Replace an owned task's editable fields",
+    async (c) => {
+      const id = parse(Id, c.req.param("id")), userId = c.get("userId");
+      const input = parse(TaskBody, await jsonBody(c)),
+        seconds = Math.floor(now() / 1000);
+      const [task] = await c.get("database").db.update(tasks).set({
+        ...input,
+        dueDate: input.dueDate ?? null,
+        completedAt: input.status === "done"
+          ? sql`CASE WHEN status='done' THEN coalesce(completed_at,${seconds}) ELSE ${seconds} END`
+          : null,
+      }).where(own(id, userId)).returning();
+      if (!task) throw new ApiError(404, "not found");
+      await changed(userId, "updated", task);
+      return c.json(task);
+    },
+    { ...byId, ...body },
+    TaskSchema,
+    200,
+    [400, 404],
+  );
+  add(
+    "delete",
+    "/api/tasks/{id}",
+    "Soft-delete an owned active task",
+    async (c) => {
+      const id = parse(Id, c.req.param("id")), userId = c.get("userId");
+      const [task] = await c.get("database").db.update(tasks).set({
+        deletedAt: Math.floor(now() / 1000),
+      })
+        .where(own(id, userId)).returning();
+      if (!task) throw new ApiError(404, "not found");
+      await changed(userId, "deleted", task);
+      return c.json({ ok: true });
+    },
+    byId,
+    z.object({ ok: z.boolean() }),
+    200,
+    [400, 404],
+  );
+  add(
+    "post",
+    "/api/tasks/{id}/restore",
+    "Restore an owned deleted task",
+    async (c) => {
+      const id = parse(Id, c.req.param("id")), userId = c.get("userId");
+      const [task] = await c.get("database").db.update(tasks).set({ deletedAt: null })
+        .where(own(id, userId, true)).returning();
+      if (!task) throw new ApiError(404, "not found");
+      await changed(userId, "restored", task);
+      return c.json(task);
+    },
+    byId,
+    TaskSchema,
+    200,
+    [400, 404],
+  );
+  add(
+    "post",
+    "/api/tasks/{id}/attachment",
+    "Upload a PNG/JPEG image up to 1 MB",
+    async (c) => {
+      const id = parse(Id, c.req.param("id")),
+        userId = c.get("userId"),
+        db = c.get("database").db;
+      const [task] = await db.select().from(tasks).where(own(id, userId));
+      if (!task) throw new ApiError(404, "not found");
+      let form: Record<string, string | File | (string | File)[]>;
+      try {
+        form = await c.req.parseBody();
+      } catch {
+        throw new ApiError(400, "invalid multipart body");
+      }
+      const file = form.file;
+      if (!(file instanceof File)) throw new ApiError(400, "file required");
+      const name = await files.save(file);
+      let updated: typeof task;
+      try {
+        [updated] = await db.update(tasks).set({ attachment: name }).where(
+          own(id, userId),
+        ).returning();
+        if (!updated) throw new ApiError(404, "not found");
+      } catch (err) {
+        await files.remove(name);
+        throw err;
+      }
+      if (task.attachment) await files.remove(task.attachment);
+      await changed(userId, "updated", updated);
+      return c.json(updated);
+    },
+    byId,
+    TaskSchema,
+    200,
+    [400, 404, 413, 415],
+  );
+  // A binary multipart schema is documentation-only: File validation is performed by parseBody + Attachments.
+  app.openAPIRegistry.registerPath({
+    method: "post",
+    path: "/api/tasks/{id}/attachment",
+    summary: "Attach a PNG/JPEG",
+    security: [{ Bearer: [] }],
+    request: {
+      params: byId.params,
+      body: {
+        required: true,
+        content: {
+          "multipart/form-data": {
+            schema: z.object({
+              file: z.string().openapi({ type: "string", format: "binary" }),
+            }),
+          },
+        },
+      },
+    },
+    responses: {
+      200: { description: "Updated task", content: json(TaskSchema) },
+      ...Object.fromEntries(
+        [400, 401, 404, 413, 415, 500].map(
+          (code) => [code, { description: `HTTP ${code}`, content: json(ErrorSchema) }],
+        ),
+      ),
+    },
   });
-  app.put("/api/tasks/:id", async (c) => {
-    parse(NoQuery, c.req.query());
-    const id = parse(Id, c.req.param("id"));
-    const body = parse(TaskBody, await jsonBody(c));
-    const [task] = await db.update(tasks).set(body).where(own(id, c.get("userId")))
-      .returning();
-    if (!task) throw new ApiError(404, "not found");
-    return c.json(task);
+  add(
+    "get",
+    "/api/tasks/{id}/attachment",
+    "Download an owned task's image",
+    async (c) => {
+      const id = parse(Id, c.req.param("id"));
+      const [task] = await c.get("database").db.select().from(tasks).where(
+        own(id, c.get("userId")),
+      );
+      if (!task?.attachment) throw new ApiError(404, "attachment not found");
+      const bytes = await files.read(task.attachment);
+      c.header(
+        "content-type",
+        task.attachment.endsWith(".png") ? "image/png" : "image/jpeg",
+      );
+      c.header("x-content-type-options", "nosniff");
+      return c.body(bytes);
+    },
+    byId,
+    z.string(),
+    200,
+    [400, 404],
+  );
+  add(
+    "get",
+    "/ws",
+    "Authenticated WebSocket updates (query token)",
+    async (c) => {
+      const { token } = parse(
+        z.strictObject({ token: z.string().default("") }),
+        c.req.query(),
+      );
+      const identity = await tokens.verify(token);
+      if (!identity) throw new ApiError(401, "unauthorized");
+      if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
+        throw new ApiError(
+          400,
+          "websocket upgrade required",
+        );
+      }
+      const { socket, response } = Deno.upgradeWebSocket(c.req.raw);
+      socket.onopen = () => live.add(identity.userId, socket);
+      return response;
+    },
+    undefined,
+    z.object({ ok: z.boolean() }),
+    101,
+    [400, 401],
+    false,
+  );
+  app.openAPIRegistry.registerComponent("securitySchemes", "Bearer", {
+    type: "http",
+    scheme: "bearer",
+    bearerFormat: "JWT",
   });
-  app.delete("/api/tasks/:id", async (c) => {
-    parse(NoQuery, c.req.query());
-    const id = parse(Id, c.req.param("id"));
-    const deleted = await db.delete(tasks).where(own(id, c.get("userId"))).returning({
-      id: tasks.id,
-    });
-    if (!deleted.length) throw new ApiError(404, "not found");
-    return c.json({ ok: true });
+  app.doc("/openapi.json", {
+    openapi: "3.0.0",
+    info: { title: "MIS233 Tasks API — Arif Mert Şengel", version: "1.0.0" },
   });
+  app.get(
+    "/docs",
+    (c) =>
+      c.html(
+        `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tasks API docs</title>
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"></head>
+    <body><div id="swagger-ui"></div><script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+    <script>SwaggerUIBundle({url:'/openapi.json',dom_id:'#swagger-ui',persistAuthorization:false})</script></body></html>`,
+      ),
+  );
   app.notFound((c) => failure(c, 404, "not found"));
   return app;
 }

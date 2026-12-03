@@ -1,17 +1,44 @@
 // Arif Mert Şengel — 2024501012
 import { assert, assertEquals } from "@std/assert";
-import { createApp } from "../src/app.ts";
-import { createDb, migrate } from "../src/db.ts";
-export async function fixture() {
+import { type AppOptions, createApp } from "../src/app.ts";
+import { configureDb, createDb, createDbPool, migrate } from "../src/db.ts";
+import { Attachments } from "../src/files.ts";
+import { TaskCache } from "../src/cache.ts";
+import { LiveUpdates } from "../src/live.ts";
+import type { RequestLog } from "../src/app.ts";
+export async function fixture(options: AppOptions = {}) {
   const dir = await Deno.makeTempDir({ prefix: "tasks-test-" });
   const database = createDb(`file:${dir}/test.db`);
+  await configureDb(database);
   await migrate(database);
-  const app = createApp(database);
+  const pool = await createDbPool(`file:${dir}/test.db`, 3);
+  const kv = await Deno.openKv(":memory:");
+  const cache = new TaskCache(kv),
+    attachments = new Attachments(`${dir}/uploads`),
+    live = new LiveUpdates();
+  const logs: RequestLog[] = [];
+  const app = createApp(database, {
+    pool,
+    cache,
+    attachments,
+    live,
+    log: (line) => logs.push(line),
+    ...options,
+  });
   return {
     app,
+    pool,
+    kv,
+    cache,
+    attachments,
+    live,
+    logs,
     database,
     dir,
     async [Symbol.asyncDispose]() {
+      live.close();
+      await pool.close();
+      kv.close();
       database.client.close();
       await Deno.remove(dir, { recursive: true });
     },

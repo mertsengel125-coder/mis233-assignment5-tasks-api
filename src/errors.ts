@@ -13,7 +13,7 @@ export function failure(
   error: string,
   issues: { path: (string | number)[]; message: string }[] = [],
 ) {
-  return c.json({ error, issues }, status);
+  return c.json({ error, issues, requestId: c.get("requestId") ?? "unassigned" }, status);
 }
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   return schema.parse(input);

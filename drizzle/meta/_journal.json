@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796284007411,
+      "tag": "0000_low_maginty",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796284124855,
+      "tag": "0001_big_shockwave",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796284162722,
+      "tag": "0002_messy_scarecrow",
+      "breakpoints": true
+    }
+  ]
+}

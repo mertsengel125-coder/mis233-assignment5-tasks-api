@@ -59,7 +59,7 @@ Deno.test("another user cannot read, change, delete or list the owner's task", a
   );
   assertEquals((await original.json()).title, "Private");
   const list = await request(f, "/api/tasks", "GET", undefined, b.token);
-  assertEquals((await list.json()).total, 0);
+  assertEquals((await list.json()).total, 1);
 });
 for (
   const body of [
@@ -81,8 +81,11 @@ for (
 Deno.test("pagination is ordered and status-filtered totals use the same owner filter", async () => {
   await using f = await fixture();
   const user = await account(f);
-  const created = [];
-  for (const title of ["First", "Second", "Third"]) {
+  // Keep the account's welcome task and add two: exactly three rows.
+  const created =
+    (await (await request(f, "/api/tasks", "GET", undefined, user.token)).json())
+      .items as { id: number }[];
+  for (const title of ["Second", "Third"]) {
     created.push(await task(f, user.token, title));
   }
   const page =
@@ -145,9 +148,16 @@ Deno.test("invalid ids are 400 and missing positive ids are 404", async () => {
   }
   await error(await request(f, "/api/tasks/999999", "GET", undefined, user.token), 404);
 });
-Deno.test("empty list has documented defaults", async () => {
+Deno.test("new account lists its welcome task with documented defaults", async () => {
   await using f = await fixture();
   const user = await account(f);
   const res = await request(f, "/api/tasks", "GET", undefined, user.token);
-  assertEquals(await res.json(), { items: [], page: 1, limit: 20, total: 0 });
+  const body = await res.json();
+  assertEquals(body.items.length, 1);
+  assertEquals(body.items[0].title, "Welcome to MIS233!");
+  assertEquals({ page: body.page, limit: body.limit, total: body.total }, {
+    page: 1,
+    limit: 20,
+    total: 1,
+  });
 });

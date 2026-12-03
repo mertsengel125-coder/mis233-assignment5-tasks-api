@@ -1,5 +1,5 @@
 // Arif Mert Şengel — 2024501012
-import { z } from "zod";
+import { z } from "@hono/zod-openapi";
 export const Status = z.enum(["todo", "in-progress", "done"]);
 export const Priority = z.enum(["low", "medium", "high"]);
 export const Credentials = z.strictObject({
@@ -10,6 +10,7 @@ export const TaskBody = z.strictObject({
   title: z.string().trim().min(1).max(100),
   status: Status.default("todo"),
   priority: Priority.default("medium"),
+  dueDate: z.number().int().nonnegative().max(253402300799).nullable().optional(),
 });
 export const TaskQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER).default(1),
