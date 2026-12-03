@@ -20,6 +20,16 @@ export const checkPassword = (plain: string, hash: string) =>
   new TextEncoder().encode(plain).length > 72
     ? Promise.resolve(false)
     : bcrypt.compare(plain, hash);
+// Unknown emails still perform cost-10 bcrypt work; a fast missing-user branch leaks accounts.
+const dummyPasswordHash = bcrypt.hash(crypto.randomUUID(), 10);
+export async function checkLoginPassword(
+  plain: string,
+  hash: string | undefined,
+  compare: typeof checkPassword = checkPassword,
+) {
+  const matches = await compare(plain, hash ?? await dummyPasswordHash);
+  return hash !== undefined && matches;
+}
 export function tokenService(secret: string, now: () => number = Date.now) {
   const key = new TextEncoder().encode(secret);
   return {

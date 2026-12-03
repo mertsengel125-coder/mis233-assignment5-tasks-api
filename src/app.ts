@@ -5,9 +5,10 @@ import { HTTPException } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
-import { tasks, users } from "./schema.ts";
+import { cleanupJobs, tasks, users } from "./schema.ts";
+import { drainCleanup } from "./jobs.ts";
 import {
-  checkPassword,
+  checkLoginPassword,
   type Env,
   hashPassword,
   requireAuth,
@@ -16,7 +17,7 @@ import {
 } from "./auth.ts";
 import { ApiError, failure, jsonBody, parse } from "./errors.ts";
 import { Credentials, Id, NoQuery, TaskBody, TaskQuery, WsQuery } from "./validation.ts";
-import type { Pool } from "./pool.ts";
+import { Pool } from "./pool.ts";
 import type { TaskCache } from "./cache.ts";
 import { Attachments } from "./files.ts";
 import { LiveUpdates } from "./live.ts";
@@ -71,6 +72,8 @@ export function createApp(database: Db, options: AppOptions = {}) {
       options.secret ?? (crypto.randomUUID() + crypto.randomUUID()),
       now,
     );
+  // SQLite has one writer; do not block its event loop with overlapping upload transactions.
+  const uploadWrites = new Pool([{}]);
   const files = options.attachments ?? new Attachments("./uploads");
   const live = options.live ?? new LiveUpdates(), limit = new LoginLimit(now);
   const app = new OpenAPIHono<Env>({
@@ -240,7 +243,8 @@ export function createApp(database: Db, options: AppOptions = {}) {
       const [user] = await database.db.select().from(users).where(
         eq(users.email, input.email),
       );
-      if (!user || !await checkPassword(input.password, user.passwordHash)) {
+      const validPassword = await checkLoginPassword(input.password, user?.passwordHash);
+      if (!user || !validPassword) {
         limit.failed(input.email);
         throw new ApiError(401, "invalid email or password");
       }
@@ -450,29 +454,57 @@ export function createApp(database: Db, options: AppOptions = {}) {
       const name = await files.save(file);
       let updated: typeof task;
       try {
-        [updated] = await db.update(tasks).set({ attachment: name }).where(
-          and(
-            own(id, userId),
-            task.attachment
-              ? eq(tasks.attachment, task.attachment)
-              : isNull(tasks.attachment),
-          ),
-        ).returning();
-        if (!updated) {
-          const exists = await db.select({ id: tasks.id }).from(tasks).where(
-            own(id, userId),
-          );
-          throw new ApiError(
-            exists.length ? 409 : 404,
-            exists.length ? "attachment changed; retry upload" : "not found",
-          );
-        }
+        updated = await uploadWrites.use(async () =>
+          await db.transaction(async (tx) => {
+            const [row] = await tx.update(tasks).set({ attachment: name }).where(
+              and(
+                own(id, userId),
+                task.attachment
+                  ? eq(tasks.attachment, task.attachment)
+                  : isNull(tasks.attachment),
+              ),
+            ).returning();
+            if (!row) {
+              const exists = await tx.select({ id: tasks.id }).from(tasks).where(
+                own(id, userId),
+              );
+              throw new ApiError(
+                exists.length ? 409 : 404,
+                exists.length ? "attachment changed; retry upload" : "not found",
+              );
+            }
+            // Commit both metadata and retry references before touching the previous file.
+            await tx.insert(cleanupJobs).values({
+              taskId: id,
+              userId,
+              attachment: task.attachment,
+              cachePending: options.cache !== undefined,
+              filePending: task.attachment !== null,
+            });
+            return row;
+          })
+        );
       } catch (err) {
         await files.remove(name);
         throw err;
       }
-      if (task.attachment) await files.remove(task.attachment);
-      await changed(userId, "updated", updated);
+      try {
+        await changed(userId, "updated", updated);
+      } finally {
+        // Cleanup is best effort here; durable queue records survive failures for a later run.
+        // Old-file deletion must not turn a committed replacement into a stale-cache 500.
+        try {
+          await drainCleanup(c.get("database"), {
+            cache: options.cache,
+            attachments: files,
+          });
+        } catch (err) {
+          c.set("diagnostic", {
+            type: err instanceof Error ? err.name : "CleanupError",
+            frames: [],
+          });
+        }
+      }
       return c.json(updated);
     },
     byId,

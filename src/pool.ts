@@ -61,6 +61,16 @@ export class Pool<T> {
     if (this.#borrowed.size) {
       await new Promise<void>((resolve) => this.#drained = resolve);
     }
-    await Promise.all(this.#items.map((item) => this.dispose(item)));
+    // A throwing disposer must not prevent the remaining resources from closing.
+    const results = await Promise.allSettled(
+      this.#items.map(async (item) => await this.dispose(item)),
+    );
+    const failures = results.filter((result) => result.status === "rejected");
+    if (failures.length) {
+      throw new AggregateError(
+        failures.map((result) => result.reason),
+        "pool cleanup failed",
+      );
+    }
   }
 }

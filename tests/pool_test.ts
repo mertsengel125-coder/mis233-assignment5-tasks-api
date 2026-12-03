@@ -59,3 +59,13 @@ Deno.test("pool shutdown rejects queued work, drains active work and closes once
   assertEquals(disposed, 1);
   await assertRejects(() => pool.acquire(), Error, "closed");
 });
+
+Deno.test("pool closes every resource even when one disposer throws synchronously", async () => {
+  const closed: number[] = [];
+  const pool = new Pool([1, 2, 3], (item) => {
+    closed.push(item);
+    if (item === 1) throw new Error("simulated close failure");
+  });
+  await assertRejects(() => pool.close(), AggregateError, "pool cleanup failed");
+  assertEquals(closed, [1, 2, 3]);
+});

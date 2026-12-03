@@ -1,16 +1,8 @@
 // Arif Mert Şengel — 2024501012
 // A small, ready-made UI to try your API. It is not graded and you do not have to change it.
 import { useCallback, useEffect, useState } from "react";
-
-type Status = "todo" | "in-progress" | "done";
-type Task = { id: number; title: string; status: Status; priority?: string };
+import { advanceTask, type Task } from "./task-update.ts";
 type Page = { items: Task[]; page: number; limit: number; total: number };
-
-const NEXT: Record<Status, Status> = {
-  "todo": "in-progress",
-  "in-progress": "done",
-  "done": "todo",
-};
 
 async function call(path: string, token: string, init: RequestInit = {}) {
   const res = await fetch(path, {
@@ -112,7 +104,7 @@ export default function App() {
     try {
       await call(`/api/tasks/${t.id}`, token, {
         method: "PUT",
-        body: JSON.stringify({ title: t.title, status: NEXT[t.status] }),
+        body: JSON.stringify(advanceTask(t)),
       });
       load(token);
     } catch (err) {

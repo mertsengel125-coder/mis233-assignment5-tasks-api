@@ -37,7 +37,8 @@ export const tasks = sqliteTable("tasks", {
 
 // No task foreign key: these cleanup references must survive physical task deletion.
 export const cleanupJobs = sqliteTable("cleanup_jobs", {
-  taskId: integer("task_id").primaryKey(),
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  taskId: integer("task_id").notNull(),
   userId: integer("user_id").notNull(),
   attachment: text("attachment"),
   cachePending: integer("cache_pending", { mode: "boolean" }).notNull().default(true),

@@ -5,12 +5,19 @@ MIS233 Assignment 5. TypeScript on Deno 2, Hono, Drizzle and SQLite/libSQL.
 ## Current verification and remaining work
 
 The required API and locally verifiable bonuses are implemented. The test suite currently
-has 85 passing tests, including real WebSocket connections, transaction rollback,
+has 91 passing tests, including real WebSocket connections, transaction rollback,
 migration upgrades, concurrent API writes, ownership, upload boundaries and cache races.
 Docker build and persistence were verified on GitHub Actions. Public deployment is still
 pending account setup; no public API URL or deployment result is claimed yet. Git history
 starts on 3 December 2026; it has not been backdated to suggest a longer development
 period.
+
+| Evidence item  | Already verified                                                     | Still pending                                                                                        |
+| -------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Bonus 8        | Generated OpenAPI, Bearer scheme, docs route and schema tests        | Actual Swagger UI login, Authorize and protected-request demonstration after browser control returns |
+| Bonus 19       | Remote libSQL configuration and durable attachment backup code/tests | Account setup, real public deployment URL and public HTTP evidence                                   |
+| Bonus 20       | Public repository, meaningful commits and real CI history            | A genuine history spanning several days; history currently starts on 3 December 2026                 |
+| Student review | Assisted implementation, tests and recorded development evidence     | The student's own code/README review, adaptations and ability to explain the submitted work          |
 
 AI assistance: Codex assisted with implementation, tests and this initial documentation.
 The student must review, adapt and be able to explain the submitted work. The development
@@ -65,6 +72,10 @@ printed.
 The seed creates `student@demo.example` (user) and `admin@demo.example` (admin), using the
 DEMO_PASSWORD in your ignored local .env. It refuses production. Do not use these demo
 accounts in production. Existing users' passwords and roles are not overwritten.
+
+The latest audit also checks setup values containing placeholder words, retryable
+attachment replacements, login bcrypt work for unknown emails, UI field preservation and
+pool disposal failures.
 
 ## Design decisions (R8)
 
@@ -155,10 +166,12 @@ failures can have additional causes.
 ## Bonus 1: Migrations with Drizzle Kit
 
 `deno task db:generate` generates SQL from schema.ts. `deno task db:migrate` applies it.
-Both use the same migration folder as startup. Five generated migrations are committed:
+Both use the same migration folder as startup. Six generated migrations are committed:
 0000 creates the required schema, 0001 switches sessions to JWT and adds roles, 0002 adds
 dueDate and task lifecycle fields plus the index, and 0003 adds durable attachment backup
-storage. Migration 0004 adds the durable cleanup outbox.
+storage. Migration 0004 adds the durable cleanup outbox. Migration 0005 assigns
+independent job IDs so several old attachments from one task remain retryable; its
+generated copy SQL was reviewed and corrected to let SQLite populate the new ID column.
 
 The migration-upgrade test applies only the first migration to another temporary database,
 inserts an old user/task, then applies the remaining migrations twice. The task survives
@@ -186,6 +199,31 @@ those four queries and additionally demonstrates a genuine per-task lookup: 10 t
 11 queries, 100 tasks cause 101, while grouped versions each use one query and return
 equal results for the same selected rows. That distinction avoids claiming growth that was
 not measured.
+
+Actual logged SQL excerpts for the 100-task comparison (the first three naive queries are
+shown; the instrumented counter records 101 total). Parameters are copied from the same
+run.
+
+```sql
+select "id" from "tasks" where "tasks"."user_id" = ? order by "tasks"."id" limit ?;
+-- parameters: [8, 100]
+select "status" from "tasks" where ("tasks"."user_id" = ? and "tasks"."id" = ?);
+-- parameters: [8, 8]
+select "status" from "tasks" where ("tasks"."user_id" = ? and "tasks"."id" = ?);
+-- parameters: [8, 28]
+-- optimized: one query for the same selected rows
+select "status", count(*) from "tasks" where ("tasks"."user_id" = ? and "tasks"."deleted_at" is null and "tasks"."id" <= ?) group by "tasks"."status";
+-- parameters: [8, 1988]
+```
+
+| Selected tasks | Naive queries | Grouped queries |
+| -------------- | ------------- | --------------- |
+| 10             | 11            | 1               |
+| 100            | 101           | 1               |
+
+For 100 selected tasks both implementations returned
+`{"todo":33,"in-progress":34,"done":33}`. The separate fixed-status example recorded 4
+queries; unlike the per-task version, that count does not grow with N.
 
 ## Bonus 4: Indexes and EXPLAIN
 
@@ -228,10 +266,14 @@ the same admission bound without local WAL PRAGMAs.
 HS256 tokens contain a positive integer subject, role, issued-at and one-hour expiry.
 Verification restricts the algorithm and checks the identity claims. Tampered, expired,
 differently signed and missing-claim tokens are rejected. Production requires an
-independent secret of at least 32 characters. JWT avoids session lookups and can be
-verified by multiple servers. The tradeoff is revocation: a stolen token or old role claim
-remains effective until expiry unless another revocation design is added. Changing the
-database role requires a fresh login to get the new claim.
+independent secret of at least 32 characters. Unknown-email login still performs a cost-10
+bcrypt comparison with an unrelated dummy hash, removing the obvious fast missing-user
+branch; this is not a claim of mathematically constant-time HTTP responses.
+
+JWT avoids session lookups and can be verified by multiple servers. The tradeoff is
+revocation: a stolen token or old role claim remains effective until expiry unless another
+revocation design is added. Changing the database role requires a fresh login to get the
+new claim.
 
 ## Bonus 8: OpenAPI and a docs page
 
@@ -261,6 +303,17 @@ and verifies neither a password nor a WebSocket query token appears in captured 
 `evidence/requests.jsonl` contains real curl request logs. Request IDs are generated by
 the server rather than trusting a client to inject arbitrary log text.
 
+Actual JSON Lines excerpt from the curl capture (no body, Authorization header or query
+token):
+
+```jsonl
+{"method":"GET","path":"/health","status":200,"ms":1,"requestId":"76aae8b0-df8b-49d1-beda-3e91df6f746e"}
+{"method":"GET","path":"/missing","status":404,"ms":0,"requestId":"1d622ccd-922c-43ec-bbc8-9039ed95f3b2"}
+```
+
+The 404 request ID above also appears in its x-request-id header and error body in the
+HTTP transcript below.
+
 ## Bonus 11: Health, readiness and configuration
 
 /healthz checks process liveness. /readyz performs SELECT 1 and returns a common 503 error
@@ -274,11 +327,13 @@ start:production select the corresponding file.
 
 Only the owner of an active task can upload/download. The file must be PNG/JPEG, no larger
 than 1,000,000 bytes, and have the matching initial byte signature. User filenames are
-discarded; UUID filenames prevent path traversal. Concurrent replacements compare the
-previous attachment key; a losing upload returns 409 and removes its new file/blob. Files
-are written through Deno.writeFile. Replacements and failed DB updates clean up the new
-file. Tests check 400/413/415, signature mismatch, exact boundary, byte-for-byte download,
-ownership, replacement cleanup and metadata cache invalidation.
+discarded; UUID filenames prevent path traversal. Old attachment cleanup is enqueued
+atomically with metadata replacement and retried without leaving the cache stale; queue
+records have independent IDs. Concurrent replacements compare the previous attachment key;
+a losing upload returns 409 and removes its new file/blob. Files are written through
+Deno.writeFile. Replacements and failed DB updates clean up the new file. Tests check
+400/413/415, signature mismatch, exact boundary, byte-for-byte download, ownership,
+replacement cleanup and metadata cache invalidation.
 
 For remote DB deployments the same bytes are also stored in attachment_blobs. A new
 instance can read from this bounded backup after its local directory disappears. Failed
@@ -310,6 +365,16 @@ fails. Default cron is `0 3 * * *` **UTC**, as defined by Deno cron. `evidence/c
 records actual executions temporarily scheduled every minute. The temporary override was
 stopped; the source retains the daily schedule. Shutdown cancels the schedule with an
 AbortSignal and drains the pool.
+
+Actual output from two invocations during the temporary every-minute schedule:
+
+```jsonl
+{"job":"purge","removed":0}
+{"job":"purge","removed":0}
+```
+
+The full captured log is evidence/cron.log; removed=0 means the job ran but found no
+eligible rows in that temporary database.
 
 ## Bonus 15: Rate limit on login
 
@@ -353,6 +418,48 @@ Deploy. Permissions: net serves HTTP/connects to DB; env reads validated config;
 loads source, migrations and native dependencies; write is restricted to /data; ffi loads
 libSQL's native driver; sys allows driver system information. run permission is not
 granted. KV/cron unstable APIs are enabled.
+
+The CI curl request was sent before and after replacing the container while reusing the
+volume. Here the disposable JSON request body is represented by REGISTER_BODY to keep
+credential values out of the public README:
+
+```sh
+curl -sS -o register.json -w '%{http_code}' -X POST localhost:8000/auth/register -H 'content-type: application/json' -d "$REGISTER_BODY"
+# Stop/remove tasks-first, then start tasks-second with the same tasksdata volume.
+curl -sS -o duplicate.json -w '%{http_code}' -X POST localhost:8000/auth/register -H 'content-type: application/json' -d "$REGISTER_BODY"
+```
+
+Actual response bodies preserved in the Docker artifacts from the first verified Docker
+run:
+
+```json
+{ "id": 1, "email": "docker@example.com" }
+```
+
+```json
+{
+  "error": "email already registered",
+  "issues": [],
+  "requestId": "1e08c37b-c3ea-4e0a-8e26-38750a404901"
+}
+```
+
+Actual observed statuses:
+
+```text
+First register: 201. Same email after container replacement: 409.
+```
+
+The latest implementation was also rebuilt and tested; its actual job excerpt is:
+
+```text
+Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47075396545
+2026-12-03T09:23:26.5322656Z First register: 201. Same email after container replacement: 409.
+2026-12-03T09:23:26.5682426Z Image size: 102909094 bytes; user: deno
+```
+
+The original response artifacts are from run 47062953354; the latest excerpt identifies
+run 47075396545. No response body was reconstructed or invented.
 
 ## Bonus 18: Continuous integration
 
@@ -474,21 +581,21 @@ credentials are disposable fixtures only.
 
 Arif Mert Şengel — 2024501012
 
-Captured: 2026-12-03T09:21:15.968Z. Disposable test database. Token and password values
+Captured: 2026-12-03T17:12:02.958Z. Disposable test database. Token and password values
 are deliberately redacted; statuses and non-secret output are unchanged.
 
 ## GET /health
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/health'
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/health'
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 76aae8b0-df8b-49d1-beda-3e91df6f746e
+x-request-id: e0490602-b4d0-494a-8b02-daeede712055
 content-length: 11
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"ok":true}
 ```
@@ -496,15 +603,15 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## GET /healthz
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/healthz'
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/healthz'
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 55719d13-3656-4df5-adf9-bff67e0bd558
+x-request-id: 07af3ae4-19c5-4261-8e8d-528f1f0f36fa
 content-length: 11
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"ok":true}
 ```
@@ -512,15 +619,15 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## GET /readyz
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/readyz'
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/readyz'
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 6d2e4e17-9073-45d5-a09a-a7c955c9df88
+x-request-id: 0497c4b6-49bf-4e57-8ec8-95a7706d25d2
 content-length: 14
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"ready":true}
 ```
@@ -528,15 +635,15 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## POST /auth/register
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:56016/auth/register' '-H' 'content-type: application/json' '-d' '{"email":"evidence@example.com","password":"[REDACTED_DEMO_PASSWORD]"}'
+curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:57296/auth/register' '-H' 'content-type: application/json' '-d' '{"email":"evidence@example.com","password":"[REDACTED_DEMO_PASSWORD]"}'
 ```
 
 ```text
 HTTP/1.1 201 Created
 content-type: application/json
-x-request-id: dbc8bea6-2ae2-4e31-b9a2-e7ecd0302e2f
+x-request-id: b0a82e8a-1702-46f5-b481-8c4aa9b40e43
 content-length: 39
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"id":3,"email":"evidence@example.com"}
 ```
@@ -544,15 +651,15 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## POST /auth/login
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:56016/auth/login' '-H' 'content-type: application/json' '-d' '{"email":"evidence@example.com","password":"[REDACTED_DEMO_PASSWORD]"}'
+curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:57296/auth/login' '-H' 'content-type: application/json' '-d' '{"email":"evidence@example.com","password":"[REDACTED_DEMO_PASSWORD]"}'
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 2ee16a6d-d466-478e-8d34-d165db0862ae
+x-request-id: 1cef318c-bb62-44f2-a1cf-82791504bdff
 content-length: 172
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"token":"[REDACTED_TEMPORARY_TOKEN]"}
 ```
@@ -560,79 +667,79 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## POST /api/tasks
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:56016/api/tasks' '-H' 'content-type: application/json' '-d' '{"title":"Finish MIS233 evidence","dueDate":1796428800}' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:57296/api/tasks' '-H' 'content-type: application/json' '-d' '{"title":"Finish MIS233 evidence","dueDate":1796428800}' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 201 Created
 content-type: application/json
-x-request-id: a2cb7c75-479f-4b0a-954b-8c33755f7a70
+x-request-id: 2affdf19-0994-4705-9f78-09e0a1357e36
 content-length: 187
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":1796428800,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796289676}
+{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":1796428800,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796317923}
 ```
 
 ## GET /api/tasks?page=1&limit=2
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/tasks?page=1&limit=2' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/tasks?page=1&limit=2' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 5d794b24-d5c0-4d0b-8301-fdf0ed8e5944
+x-request-id: e6691530-f75c-40d0-881c-93b5a04c879b
 content-length: 406
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"items":[{"id":21,"userId":3,"title":"Welcome to MIS233!","dueDate":null,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796289676},{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":1796428800,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796289676}],"page":1,"limit":2,"total":2}
+{"items":[{"id":21,"userId":3,"title":"Welcome to MIS233!","dueDate":null,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796317923},{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":1796428800,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796317923}],"page":1,"limit":2,"total":2}
 ```
 
 ## GET /api/tasks/22
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/tasks/22' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/tasks/22' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: c34ecf8e-2bbb-4833-8017-338da89c46e2
+x-request-id: b7880c15-b1c6-47e1-a937-757e8998206c
 content-length: 187
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":1796428800,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796289676}
+{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":1796428800,"deletedAt":null,"completedAt":null,"attachment":null,"status":"todo","priority":"medium","createdAt":1796317923}
 ```
 
 ## PUT /api/tasks/22
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'PUT' 'http://127.0.0.1:56016/api/tasks/22' '-H' 'content-type: application/json' '-d' '{"title":"Finish MIS233 evidence","status":"done","priority":"high"}' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'PUT' 'http://127.0.0.1:57296/api/tasks/22' '-H' 'content-type: application/json' '-d' '{"title":"Finish MIS233 evidence","status":"done","priority":"high"}' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 84b93a91-cc8b-4968-ae75-e7cdc9f325f4
+x-request-id: 741301ff-2ee2-402d-aab3-61bf345f45db
 content-length: 185
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":null,"deletedAt":null,"completedAt":1796289676,"attachment":null,"status":"done","priority":"high","createdAt":1796289676}
+{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":null,"deletedAt":null,"completedAt":1796317923,"attachment":null,"status":"done","priority":"high","createdAt":1796317923}
 ```
 
 ## GET /api/me/summary
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/me/summary' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/me/summary' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 20023e34-19c9-4def-93f7-08f9c07fef6d
+x-request-id: bad88f4d-3857-4e4b-b086-44a3e6eb27e6
 content-length: 35
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"todo":1,"in-progress":0,"done":1}
 ```
@@ -640,15 +747,15 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## DELETE /api/tasks/22
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'DELETE' 'http://127.0.0.1:56016/api/tasks/22' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'DELETE' 'http://127.0.0.1:57296/api/tasks/22' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 2932a99a-641c-4ef6-b378-e19fc51fd0cc
+x-request-id: 7e67f003-13e3-4bb0-9c6c-5382ed9b3c42
 content-length: 11
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"ok":true}
 ```
@@ -656,55 +763,55 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## GET /api/tasks/22
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/tasks/22' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/tasks/22' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 404 Not Found
 content-type: application/json
-x-request-id: c43e726a-cf92-4444-b1f9-4c9da95874dc
+x-request-id: 9e565f54-e43f-42bd-a56a-e874d66686e0
 content-length: 84
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"error":"not found","issues":[],"requestId":"c43e726a-cf92-4444-b1f9-4c9da95874dc"}
+{"error":"not found","issues":[],"requestId":"9e565f54-e43f-42bd-a56a-e874d66686e0"}
 ```
 
 ## POST /api/tasks/22/restore
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:56016/api/tasks/22/restore' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:57296/api/tasks/22/restore' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 62d86a18-29e4-4cf7-93b1-a35f0e13311d
+x-request-id: 54df695a-433b-4fc4-a77f-26850679442d
 content-length: 185
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":null,"deletedAt":null,"completedAt":1796289676,"attachment":null,"status":"done","priority":"high","createdAt":1796289676}
+{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":null,"deletedAt":null,"completedAt":1796317923,"attachment":null,"status":"done","priority":"high","createdAt":1796317923}
 ```
 
 ## POST /api/tasks/22/attachment
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:56016/api/tasks/22/attachment' '-H' "Authorization: Bearer $TOKEN" '-F' 'file=@/var/folders/pp/91f25qg95m1b3_4vjq23_38c0000gn/T/tasks-test-84506a8fca106da9/sample.png;type=image/png'
+curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:57296/api/tasks/22/attachment' '-H' "Authorization: Bearer $TOKEN" '-F' 'file=@/var/folders/pp/91f25qg95m1b3_4vjq23_38c0000gn/T/tasks-test-9fd10004108b92b9/sample.png;type=image/png'
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 465f9a68-2b2a-46cd-8455-af66ef7a9e02
+x-request-id: 79bf31b2-664a-45c0-882f-15d74084a933
 content-length: 223
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":null,"deletedAt":null,"completedAt":1796289676,"attachment":"26456ad6-20ae-41f0-ba9f-eb711c4c4a58.png","status":"done","priority":"high","createdAt":1796289676}
+{"id":22,"userId":3,"title":"Finish MIS233 evidence","dueDate":null,"deletedAt":null,"completedAt":1796317923,"attachment":"13c8457e-c0ad-460b-9bad-286937126746.png","status":"done","priority":"high","createdAt":1796317923}
 ```
 
 ## GET attachment: exact binary round-trip
 
 ```sh
-curl -sS -o download.png -w '%{http_code} %{size_download}' 'http://127.0.0.1:56016/api/tasks/22/attachment' -H "Authorization: Bearer $TOKEN"
+curl -sS -o download.png -w '%{http_code} %{size_download}' 'http://127.0.0.1:57296/api/tasks/22/attachment' -H "Authorization: Bearer $TOKEN"
 ```
 
 ```text
@@ -715,15 +822,15 @@ bytes identical to uploaded PNG: true
 ## POST /auth/login
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:56016/auth/login' '-H' 'content-type: application/json' '-d' '{"email":"admin@demo.example","password":"[REDACTED_DEMO_PASSWORD]"}'
+curl '--silent' '--show-error' '-i' '-X' 'POST' 'http://127.0.0.1:57296/auth/login' '-H' 'content-type: application/json' '-d' '{"email":"admin@demo.example","password":"[REDACTED_DEMO_PASSWORD]"}'
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: 8547798e-00e5-47a4-8fa5-4058deca9fa9
+x-request-id: ed67864b-6797-4e2b-a201-da1c6810e521
 content-length: 173
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 {"token":"[REDACTED_TEMPORARY_TOKEN]"}
 ```
@@ -731,15 +838,15 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## GET /api/admin/users
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/admin/users' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/admin/users' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 200 OK
 content-type: application/json
-x-request-id: dc8e9aad-6463-4bac-a911-c28a0d18e6f7
+x-request-id: 27f3b4b7-5187-423a-9b23-6bc79818da73
 content-length: 162
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
 [{"id":1,"email":"admin@demo.example","role":"admin"},{"id":2,"email":"student@demo.example","role":"user"},{"id":3,"email":"evidence@example.com","role":"user"}]
 ```
@@ -747,47 +854,47 @@ date: Thu, 03 Dec 2026 09:21:15 GMT
 ## GET /api/tasks?limit=101
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/tasks?limit=101' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/tasks?limit=101' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 400 Bad Request
 content-type: application/json
-x-request-id: a0ccf1a9-c76e-4093-a0a8-167307fda79b
+x-request-id: d82fdd50-3415-4c27-92bf-1110e7bb1d9c
 content-length: 159
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"error":"validation failed","issues":[{"path":["limit"],"message":"Too big: expected number to be <=100"}],"requestId":"a0ccf1a9-c76e-4093-a0a8-167307fda79b"}
+{"error":"validation failed","issues":[{"path":["limit"],"message":"Too big: expected number to be <=100"}],"requestId":"d82fdd50-3415-4c27-92bf-1110e7bb1d9c"}
 ```
 
 ## GET /api/admin/users
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/api/admin/users' '-H' "Authorization: Bearer $TOKEN"
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/api/admin/users' '-H' "Authorization: Bearer $TOKEN"
 ```
 
 ```text
 HTTP/1.1 403 Forbidden
 content-type: application/json
-x-request-id: 0970c6f3-4cde-4f29-9a08-c9cb8eda0a03
+x-request-id: 2f2e4392-3326-4860-b399-ac7750c5392f
 content-length: 84
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"error":"forbidden","issues":[],"requestId":"0970c6f3-4cde-4f29-9a08-c9cb8eda0a03"}
+{"error":"forbidden","issues":[],"requestId":"2f2e4392-3326-4860-b399-ac7750c5392f"}
 ```
 
 ## GET /missing
 
 ```sh
-curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:56016/missing'
+curl '--silent' '--show-error' '-i' '-X' 'GET' 'http://127.0.0.1:57296/missing'
 ```
 
 ```text
 HTTP/1.1 404 Not Found
 content-type: application/json
-x-request-id: 1d622ccd-922c-43ec-bbc8-9039ed95f3b2
+x-request-id: f0c7c116-9ade-4aad-84c3-c79199e8c744
 content-length: 84
-date: Thu, 03 Dec 2026 09:21:15 GMT
+date: Thu, 03 Dec 2026 17:12:02 GMT
 
-{"error":"not found","issues":[],"requestId":"1d622ccd-922c-43ec-bbc8-9039ed95f3b2"}
+{"error":"not found","issues":[],"requestId":"f0c7c116-9ade-4aad-84c3-c79199e8c744"}
 ```

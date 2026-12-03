@@ -4,10 +4,9 @@ import { cleanupJobs, tasks } from "./schema.ts";
 import type { Db } from "./db.ts";
 import type { TaskCache } from "./cache.ts";
 import type { Attachments } from "./files.ts";
-export async function purgeOldDone(database: Db, days: number, options: {
+export type CleanupOptions = { cache?: TaskCache; attachments?: Attachments };
+export async function purgeOldDone(database: Db, days: number, options: CleanupOptions & {
   now?: number;
-  cache?: TaskCache;
-  attachments?: Attachments;
 } = {}) {
   if (!Number.isFinite(days) || days < 0) throw new Error("days must be non-negative");
   const cutoff = Math.floor((options.now ?? Date.now()) / 1000) - days * 86400;
@@ -35,8 +34,15 @@ export async function purgeOldDone(database: Db, days: number, options: {
     }
     return rows.length;
   });
+  await drainCleanup(database, options);
+  // Retried effects do not count as new task deletions.
+  return removed;
+}
+
+/** Each queue item has a unique ID: multiple replacements of one task retain every old key. */
+export async function drainCleanup(database: Db, options: CleanupOptions = {}) {
   const pending = await database.db.select().from(cleanupJobs)
-    .orderBy(asc(cleanupJobs.createdAt), asc(cleanupJobs.taskId));
+    .orderBy(asc(cleanupJobs.createdAt), asc(cleanupJobs.id));
   for (const job of pending) {
     let cachePending = job.cachePending, filePending = job.filePending;
     if (cachePending && options.cache) {
@@ -57,10 +63,10 @@ export async function purgeOldDone(database: Db, days: number, options: {
     }
     try {
       if (!cachePending && !filePending) {
-        await database.db.delete(cleanupJobs).where(eq(cleanupJobs.taskId, job.taskId));
+        await database.db.delete(cleanupJobs).where(eq(cleanupJobs.id, job.id));
       } else {
         await database.db.update(cleanupJobs).set({ cachePending, filePending })
-          .where(eq(cleanupJobs.taskId, job.taskId));
+          .where(eq(cleanupJobs.id, job.id));
       }
     } catch (err) {
       // Keep the original record if acknowledgement fails. Effects are idempotent,
@@ -68,14 +74,12 @@ export async function purgeOldDone(database: Db, days: number, options: {
       reportCleanupFailure(job.taskId, "acknowledgement", err);
     }
   }
-  // Retries do not count as new task deletions.
-  return removed;
 }
 
 function reportCleanupFailure(taskId: number, stage: string, err: unknown) {
   // Exception messages may contain paths, credentials or SQL parameters.
   console.error(JSON.stringify({
-    job: "purge_cleanup",
+    job: "task_cleanup",
     taskId,
     stage,
     errorType: err instanceof Error ? err.name : "UnknownError",

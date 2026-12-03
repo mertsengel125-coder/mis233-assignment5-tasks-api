@@ -8,10 +8,19 @@ export async function setup(path = ".env", template = ".env.example") {
     if (!(err instanceof Deno.errors.NotFound)) throw err;
     content = await Deno.readTextFile(template);
   }
+  const placeholders = new Set([
+    "generate_with_deno_task_setup",
+    "generate_a_separate_test_secret",
+    "replace_with_an_independent_random_secret",
+    "development-only-secret-not-for-production-2024501012",
+    "dev-secret",
+    "change-me",
+  ]);
   for (const name of ["JWT_SECRET", "DEMO_PASSWORD"]) {
     const pattern = new RegExp("^" + name + "=(.*)$", "m");
-    const value = pattern.exec(content)?.[1]?.trim();
-    if (!value || /generate|replace|development|change-me|dev-secret/i.test(value)) {
+    const rawValue = pattern.exec(content)?.[1]?.trim();
+    const value = rawValue?.replace(/^(["'])(.*)\1$/, "$2");
+    if (!value || placeholders.has(value.toLowerCase())) {
       const random = crypto.randomUUID().replaceAll("-", "") +
         crypto.randomUUID().replaceAll("-", "");
       if (pattern.test(content)) content = content.replace(pattern, name + "=" + random);
