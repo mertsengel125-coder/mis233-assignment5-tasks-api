@@ -1,4 +1,4 @@
-// STUDENT NAME, STUDENT NUMBER
+// Arif Mert Şengel — 2024501012
 import { createApp } from "./app.ts";
 import { createDb, migrate } from "./db.ts";
 

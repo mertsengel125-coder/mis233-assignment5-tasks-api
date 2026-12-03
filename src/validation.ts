@@ -1,0 +1,24 @@
+// Arif Mert Şengel — 2024501012
+import { z } from "zod";
+export const Status = z.enum(["todo", "in-progress", "done"]);
+export const Priority = z.enum(["low", "medium", "high"]);
+export const Credentials = z.strictObject({
+  email: z.string().trim().toLowerCase().pipe(z.email()),
+  password: z.string().min(8).max(200),
+});
+export const TaskBody = z.strictObject({
+  title: z.string().trim().min(1).max(100),
+  status: Status.default("todo"),
+  priority: Priority.default("medium"),
+});
+export const TaskQuery = z.strictObject({
+  page: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+  status: Status.optional(),
+}).refine((q) => Number.isSafeInteger((q.page - 1) * q.limit), {
+  message: "pagination offset is too large",
+  path: ["page"],
+});
+export const Id = z.string().regex(/^[1-9]\d*$/).transform(Number)
+  .pipe(z.number().int().positive().max(Number.MAX_SAFE_INTEGER));
+export const NoQuery = z.strictObject({});
