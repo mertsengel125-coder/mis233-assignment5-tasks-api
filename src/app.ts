@@ -92,7 +92,13 @@ export function createApp(database: Db, options: AppOptions = {}) {
     (options.log ?? ((line) => console.log(JSON.stringify(line))))(entry);
   });
   app.onError((err, c) => {
-    if (err instanceof HTTPException) return failure(c, err.status, err.status === 400 ? "invalid JSON body" : err.message);
+    if (err instanceof HTTPException) {
+      return failure(
+        c,
+        err.status,
+        err.status === 400 ? "invalid JSON body" : err.message,
+      );
+    }
     if (err instanceof z.ZodError) {
       return failure(c, 400, "validation failed", issues(err));
     }

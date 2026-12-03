@@ -1,0 +1,63 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.8
+      - run: deno fmt --check
+      - run: deno lint
+      - run: deno task check
+      - run: deno task test
+      - name: Genuine WebSocket integration
+        run: deno test -A --unstable-kv tests/websocket_test.ts
+  docker:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t tasks-api .
+      - name: Verify non-root image and persistent database
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docker-evidence
+          secret="$(openssl rand -hex 32)"
+          echo "::add-mask::$secret"
+          docker volume create tasksdata
+          docker run -d --name tasks-first -p 8000:8000 -v tasksdata:/data -e JWT_SECRET="$secret" -e CRON_ENABLED=false tasks-api
+          for i in {1..60}; do
+            if curl -fsS localhost:8000/readyz >/dev/null; then break; fi
+            sleep 1
+          done
+          status="$(curl -sS -o docker-evidence/register.json -w '%{http_code}' -X POST localhost:8000/auth/register -H 'content-type: application/json' -d '{"email":"docker@example.com","password":"CI-demo-12345"}')"
+          test "$status" = 201
+          docker stop tasks-first
+          docker rm tasks-first
+          docker run -d --name tasks-second -p 8000:8000 -v tasksdata:/data -e JWT_SECRET="$secret" -e CRON_ENABLED=false tasks-api
+          for i in {1..60}; do
+            if curl -fsS localhost:8000/readyz >/dev/null; then break; fi
+            sleep 1
+          done
+          status="$(curl -sS -o docker-evidence/duplicate.json -w '%{http_code}' -X POST localhost:8000/auth/register -H 'content-type: application/json' -d '{"email":"docker@example.com","password":"CI-demo-12345"}')"
+          test "$status" = 409
+          echo "First register: 201. Same email after container replacement: $status." | tee docker-evidence/persistence.txt
+          docker image inspect tasks-api --format 'Image size: {{.Size}} bytes; user: {{.Config.User}}' | tee docker-evidence/image.txt
+          test "$(docker image inspect tasks-api --format '{{.Config.User}}')" = deno
+          docker logs tasks-second > docker-evidence/server.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: docker-evidence
+          path: docker-evidence
+      - name: Cleanup
+        if: always()
+        run: |
+          docker rm -f tasks-first tasks-second 2>/dev/null || true
+          docker volume rm tasksdata 2>/dev/null || true
