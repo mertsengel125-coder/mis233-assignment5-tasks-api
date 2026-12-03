@@ -62,10 +62,9 @@ Setup generates a random JWT_SECRET and DEMO_PASSWORD in the ignored local .env,
 600 on Unix. Existing independent credentials are preserved. Their values are never
 printed.
 
-The seed creates `student@demo.example` (user) and `admin@demo.example` (admin), with
-disposable local password the DEMO_PASSWORD in your ignored local .env. It refuses
-production. Do not use these credentials for a real production account. Existing users'
-passwords and roles are not overwritten.
+The seed creates `student@demo.example` (user) and `admin@demo.example` (admin), using the
+DEMO_PASSWORD in your ignored local .env. It refuses production. Do not use these demo
+accounts in production. Existing users' passwords and roles are not overwritten.
 
 ## Design decisions (R8)
 
@@ -98,9 +97,9 @@ physical DELETE with a marker while retaining the required successful response.
 checkpoint.
 
 Final errors use `{ error, issues, requestId }`; non-validation errors have an empty
-issues array. The same requestId appears in the response header and access log. Stack
-traces, SQL parameters, passwords, Authorization values and WebSocket token queries are
-not included in access logs.
+issues array. The same requestId appears in the response header and access log. Full
+exception messages, SQL parameters, passwords, Authorization values and WebSocket token
+queries are not included in access logs.
 
 ## Route contract
 
@@ -336,7 +335,7 @@ store for cross-instance invalidation guarantees.
 
 The GitHub Actions docker job built and ran the image as user deno, created a named
 volume, registered a user, replaced the container and verified duplicate registration
-returned 409. Actual outputs are in evidence/docker. Recorded image size: 102898896 bytes,
+returned 409. Actual outputs are in evidence/docker. Recorded image size: 102909094 bytes,
 user: deno. The dependency-install layer precedes source copies to reuse cache. A smaller
 runtime-only manifest/build stage could avoid shipping tooling dependencies; no unmeasured
 size saving is claimed.
@@ -363,12 +362,13 @@ test step failed while preceding checks succeeded. Main excludes that test and i
 submission branch.
 
 - Green run (verification + Docker):
-  https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47062953354
+  https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47075396545
 - Intentional red run:
   https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47063329991
 
-These are genuine recorded runs. The green link initially refers to the first verified
-bonus checkpoint; final changes must also have a green run before submission.
+These are genuine recorded runs. The green link verifies implementation commit 8d6744f,
+including 85 tests and the final Docker image. Later documentation-only commits may have
+separate CI runs.
 
 ## Bonus 19: Deploy
 
