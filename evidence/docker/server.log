@@ -1,0 +1,2 @@
+{"method":"GET","path":"/readyz","status":200,"ms":2,"requestId":"9da7c546-8aae-43c8-812e-f1e21f07314c"}
+{"method":"POST","path":"/auth/register","status":409,"ms":73,"requestId":"1e08c37b-c3ea-4e0a-8e26-38750a404901"}

@@ -5,6 +5,7 @@ import { migrate as applyMigrations } from "drizzle-orm/libsql/migrator";
 import type { Logger } from "drizzle-orm/logger";
 import * as schema from "./schema.ts";
 import { Pool } from "./pool.ts";
+import { fileURLToPath } from "node:url";
 export type Db = ReturnType<typeof createDb>;
 export function createDb(url: string, authToken?: string, logger?: Logger) {
   const client = createClient({ url, authToken });
@@ -19,7 +20,7 @@ export async function configureDb(database: Db, local = true) {
 }
 export async function migrate(database: Db) {
   await applyMigrations(database.db, {
-    migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
   });
 }
 export async function createDbPool(url: string, size = 3, authToken?: string) {

@@ -17,7 +17,10 @@ const pool = await createDbPool(
 );
 const kv = await Deno.openKv(config.KV_PATH);
 const cache = new TaskCache(kv),
-  attachments = new Attachments(config.UPLOAD_DIR),
+  attachments = new Attachments(
+    config.UPLOAD_DIR,
+    config.DATABASE_URL.startsWith("file:") ? undefined : database,
+  ),
   live = new LiveUpdates();
 const app = createApp(database, {
   secret: config.JWT_SECRET,
@@ -26,13 +29,20 @@ const app = createApp(database, {
   attachments,
   live,
 });
-if (config.CRON_ENABLED === "true") {
-  Deno.cron("purge old done tasks", config.CRON_SCHEDULE, async () => {
-    const removed = await pool.use((db) => purgeOldDone(db, 30, { cache, attachments }));
-    console.log(JSON.stringify({ job: "purge", removed }));
-  });
-}
 const controller = new AbortController();
+if (config.CRON_ENABLED === "true") {
+  Deno.cron(
+    "purge old done tasks",
+    config.CRON_SCHEDULE,
+    { signal: controller.signal },
+    async () => {
+      const removed = await pool.use((db) =>
+        purgeOldDone(db, 30, { cache, attachments })
+      );
+      console.log(JSON.stringify({ job: "purge", removed }));
+    },
+  );
+}
 const server = Deno.serve({ port: config.PORT, signal: controller.signal }, app.fetch);
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   Deno.addSignalListener(signal, () => {

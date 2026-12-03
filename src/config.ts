@@ -1,10 +1,12 @@
 // Arif Mert Şengel — 2024501012
 import { z } from "zod";
+import { Password } from "./validation.ts";
 const Schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(8000),
   DATABASE_URL: z.string().min(1).regex(/^(file:|libsql:\/\/|https?:\/\/)/),
   DATABASE_AUTH_TOKEN: z.string().optional(),
   JWT_SECRET: z.string().min(32),
+  DEMO_PASSWORD: Password.optional(),
   APP_ENV: z.enum(["development", "test", "production"]).default("development"),
   POOL_SIZE: z.coerce.number().int().min(1).max(10).default(3),
   UPLOAD_DIR: z.string().min(1).default("./uploads"),
@@ -13,7 +15,10 @@ const Schema = z.object({
   CRON_SCHEDULE: z.string().default("0 3 * * *"),
 }).superRefine((v, ctx) => {
   if (
-    v.APP_ENV === "production" && /development|change-me|dev-secret/i.test(v.JWT_SECRET)
+    v.APP_ENV === "production" &&
+    /development|change-me|dev-secret|replace|generate|set_in_environment/i.test(
+      v.JWT_SECRET,
+    )
   ) {
     ctx.addIssue({
       code: "custom",
@@ -40,4 +45,3 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   }
   return result.data;
 }
-export const developmentSecret = "development-only-secret-not-for-production-2024501012";

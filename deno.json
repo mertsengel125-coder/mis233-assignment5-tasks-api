@@ -1,7 +1,7 @@
 {
   "tasks": {
-    "dev": "deno run -A --unstable-kv --unstable-cron --env-file=.env --watch src/main.ts",
-    "start": "deno run -A --unstable-kv --unstable-cron --env-file=.env src/main.ts",
+    "dev": "deno task setup && deno run -A --unstable-kv --unstable-cron --env-file=.env --watch src/main.ts",
+    "start": "deno task setup && deno run -A --unstable-kv --unstable-cron --env-file=.env src/main.ts",
     "test": "deno test -A --unstable-kv",
     "check": "deno check --unstable-kv --unstable-cron src/*.ts tests/*.ts scripts/*.ts drizzle.config.ts",
     "fmt": "deno fmt",
@@ -10,12 +10,13 @@
     "ui:dev": "cd ui && deno task dev",
     "db:generate": "deno run -A npm:drizzle-kit@^0.31 generate",
     "db:migrate": "deno run -A --env-file=.env scripts/migrate.ts",
-    "seed": "deno run -A --env-file=.env scripts/seed.ts",
+    "seed": "deno task setup && deno run -A --env-file=.env scripts/seed.ts",
     "benchmark": "deno run -A scripts/benchmark.ts",
     "evidence": "deno run -A --unstable-kv scripts/evidence.ts",
     "verify": "deno fmt --check && deno lint && deno task check && deno task test",
     "start:production": "deno run -A --unstable-kv --unstable-cron --env-file=.env.production src/main.ts",
-    "test:env": "deno test -A --unstable-kv --env-file=.env.test"
+    "test:env": "deno test -A --unstable-kv --env-file=.env.test",
+    "setup": "deno run --allow-read=.env,.env.example --allow-write=.env scripts/setup.ts"
   },
   "imports": {
     "hono": "npm:hono@^4",
@@ -34,5 +35,9 @@
   },
   "fmt": {
     "lineWidth": 90
-  }
+  },
+  "unstable": [
+    "kv",
+    "cron"
+  ]
 }

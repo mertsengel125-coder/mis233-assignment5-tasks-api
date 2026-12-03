@@ -22,6 +22,20 @@
       "when": 1796284162722,
       "tag": "0002_messy_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796285740448,
+      "tag": "0003_shallow_talisman",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796289644023,
+      "tag": "0004_oval_cable",
+      "breakpoints": true
     }
   ]
 }

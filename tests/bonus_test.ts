@@ -1,7 +1,7 @@
 // Arif Mert Şengel — 2024501012
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { account, error, fixture, request, task } from "./helpers.ts";
-import { developmentSecret, readConfig } from "../src/config.ts";
+import { readConfig } from "../src/config.ts";
 import { tokenService } from "../src/auth.ts";
 import { seed } from "../scripts/seed.ts";
 import { tasks, users } from "../src/schema.ts";
@@ -97,7 +97,7 @@ Deno.test("JWT rejects tampered signatures, other secrets and missing claims", a
   const { SignJWT } = await import("jose");
   const missing = await new SignJWT({}).setProtectedHeader({ alg: "HS256" })
     .setExpirationTime("1h")
-    .sign(new TextEncoder().encode(developmentSecret));
+    .sign(new TextEncoder().encode(f.secret));
   await error(await request(f, "/api/tasks", "GET", undefined, missing), 401);
 });
 Deno.test("admin route returns 401,403,200 and never returns password hashes", async () => {
@@ -141,12 +141,16 @@ Deno.test("healthz and readyz are public; failed database returns common 503", a
 Deno.test("configuration refuses missing values, bad port and production development secret", () => {
   const base = {
     DATABASE_URL: "file:test.db",
-    JWT_SECRET: developmentSecret,
+    JWT_SECRET: crypto.randomUUID() + crypto.randomUUID(),
     APP_ENV: "test",
   };
   assertEquals(readConfig(base).POOL_SIZE, 3);
   for (
-    const input of [{}, { ...base, PORT: "oops" }, { ...base, APP_ENV: "production" }, {
+    const input of [{}, { ...base, PORT: "oops" }, {
+      ...base,
+      APP_ENV: "production",
+      JWT_SECRET: "development-placeholder-is-deliberately-rejected",
+    }, {
       ...base,
       DATABASE_URL: "libsql://test",
     }]

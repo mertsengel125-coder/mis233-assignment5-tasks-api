@@ -1,5 +1,6 @@
 // Arif Mert Şengel — 2024501012
-import { assertEquals } from "@std/assert";
+import { assert, assertEquals } from "@std/assert";
+import { tokenService } from "../src/auth.ts";
 import { account, error, fixture, request, task } from "./helpers.ts";
 function opened(socket: WebSocket) {
   return new Promise<void>((resolve, reject) => {
@@ -37,6 +38,15 @@ Deno.test("WebSocket rejects missing, bad and expired tokens with the common 401
   await using f = await fixture();
   await error(await request(f, "/ws"), 401);
   await error(await request(f, "/ws?token=bad"), 401);
+  const expired = await tokenService(f.secret).sign(1, "user", -1);
+  await error(await request(f, `/ws?token=${expired}`), 401);
+  const spec = await (await request(f, "/openapi.json")).json();
+  assert(
+    spec.paths["/ws"].get.parameters.some((p: { name: string; in: string }) =>
+      p.name === "token" && p.in === "query"
+    ),
+  );
+  assertEquals(spec.paths["/ws"].get.responses["101"].content, undefined);
 });
 Deno.test("two live clients of one user receive a change; another user's socket receives none", async () => {
   await using f = await fixture();

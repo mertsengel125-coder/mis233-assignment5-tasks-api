@@ -6,9 +6,20 @@ import type { Db } from "./db.ts";
 import { failure } from "./errors.ts";
 export type Role = "user" | "admin";
 export type Identity = { userId: number; role: Role };
-export type Env = { Variables: Identity & { requestId: string; database: Db } };
-export const hashPassword = (plain: string) => bcrypt.hash(plain, 10);
-export const checkPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);
+export type Diagnostic = { type: string; frames: string[] };
+export type Env = {
+  Variables: Identity & { requestId: string; database: Db; diagnostic?: Diagnostic };
+};
+export const hashPassword = (plain: string) => {
+  if (new TextEncoder().encode(plain).length > 72) {
+    throw new Error("password exceeds bcrypt byte limit");
+  }
+  return bcrypt.hash(plain, 10);
+};
+export const checkPassword = (plain: string, hash: string) =>
+  new TextEncoder().encode(plain).length > 72
+    ? Promise.resolve(false)
+    : bcrypt.compare(plain, hash);
 export function tokenService(secret: string, now: () => number = Date.now) {
   const key = new TextEncoder().encode(secret);
   return {

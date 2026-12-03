@@ -1,0 +1,171 @@
+{
+  "capturedAt": "2026-12-03T08:12:19.623Z",
+  "runtime": {
+    "deno": "2.9.8",
+    "v8": "15.0.245.2-rusty",
+    "typescript": "6.0.3"
+  },
+  "platform": {
+    "target": "aarch64-apple-darwin",
+    "arch": "aarch64",
+    "os": "darwin",
+    "vendor": "apple",
+    "standalone": false
+  },
+  "rows": 20000,
+  "users": 20,
+  "query": "SELECT * FROM tasks WHERE user_id = ? AND status = ? AND deleted_at IS NULL ORDER BY id LIMIT 20",
+  "args": [
+    8,
+    "done"
+  ],
+  "warmup": 5,
+  "before": {
+    "plan": [
+      {
+        "id": 4,
+        "parent": 0,
+        "notused": 0,
+        "detail": "SCAN tasks"
+      }
+    ],
+    "medianMs": 0.12004100000001472,
+    "minMs": 0.11308300000001736,
+    "maxMs": 0.15054200000002993,
+    "samples": 31
+  },
+  "after": {
+    "plan": [
+      {
+        "id": 5,
+        "parent": 0,
+        "notused": 0,
+        "detail": "SEARCH tasks USING INDEX idx_tasks_user_status (user_id=? AND status=?)"
+      }
+    ],
+    "medianMs": 0.09762499999999363,
+    "minMs": 0.09474999999997635,
+    "maxMs": 0.12920800000000554,
+    "samples": 31
+  },
+  "allocatedDatabaseGrowthBytes": 0,
+  "indexUsedPageBytesEstimate": 331776,
+  "fixedStatuses": {
+    "count": 4,
+    "sql": [
+      {
+        "sql": "select \"id\", \"user_id\", \"title\", \"due_date\", \"deleted_at\", \"completed_at\", \"attachment\", \"status\", \"priority\", \"created_at\" from \"tasks\" where \"tasks\".\"user_id\" = ?",
+        "params": [
+          8
+        ]
+      },
+      {
+        "sql": "select count(*) from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"status\" = ?)",
+        "params": [
+          8,
+          "todo"
+        ]
+      },
+      {
+        "sql": "select count(*) from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"status\" = ?)",
+        "params": [
+          8,
+          "in-progress"
+        ]
+      },
+      {
+        "sql": "select count(*) from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"status\" = ?)",
+        "params": [
+          8,
+          "done"
+        ]
+      }
+    ]
+  },
+  "growing": [
+    {
+      "tasks": 10,
+      "naiveCount": 11,
+      "optimizedCount": 1,
+      "naiveSql": [
+        {
+          "sql": "select \"id\" from \"tasks\" where \"tasks\".\"user_id\" = ? order by \"tasks\".\"id\" limit ?",
+          "params": [
+            8,
+            10
+          ]
+        },
+        {
+          "sql": "select \"status\" from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"id\" = ?)",
+          "params": [
+            8,
+            8
+          ]
+        },
+        {
+          "sql": "select \"status\" from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"id\" = ?)",
+          "params": [
+            8,
+            28
+          ]
+        }
+      ],
+      "optimizedSql": [
+        {
+          "sql": "select \"status\", count(*) from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"deleted_at\" is null and \"tasks\".\"id\" <= ?) group by \"tasks\".\"status\"",
+          "params": [
+            8,
+            188
+          ]
+        }
+      ],
+      "result": {
+        "todo": 3,
+        "in-progress": 4,
+        "done": 3
+      }
+    },
+    {
+      "tasks": 100,
+      "naiveCount": 101,
+      "optimizedCount": 1,
+      "naiveSql": [
+        {
+          "sql": "select \"id\" from \"tasks\" where \"tasks\".\"user_id\" = ? order by \"tasks\".\"id\" limit ?",
+          "params": [
+            8,
+            100
+          ]
+        },
+        {
+          "sql": "select \"status\" from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"id\" = ?)",
+          "params": [
+            8,
+            8
+          ]
+        },
+        {
+          "sql": "select \"status\" from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"id\" = ?)",
+          "params": [
+            8,
+            28
+          ]
+        }
+      ],
+      "optimizedSql": [
+        {
+          "sql": "select \"status\", count(*) from \"tasks\" where (\"tasks\".\"user_id\" = ? and \"tasks\".\"deleted_at\" is null and \"tasks\".\"id\" <= ?) group by \"tasks\".\"status\"",
+          "params": [
+            8,
+            1988
+          ]
+        }
+      ],
+      "result": {
+        "todo": 33,
+        "in-progress": 34,
+        "done": 33
+      }
+    }
+  ]
+}

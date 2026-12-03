@@ -16,6 +16,7 @@ export async function fixture(options: AppOptions = {}) {
   const cache = new TaskCache(kv),
     attachments = new Attachments(`${dir}/uploads`),
     live = new LiveUpdates();
+  const secret = options.secret ?? (crypto.randomUUID() + crypto.randomUUID());
   const logs: RequestLog[] = [];
   const app = createApp(database, {
     pool,
@@ -24,9 +25,11 @@ export async function fixture(options: AppOptions = {}) {
     live,
     log: (line) => logs.push(line),
     ...options,
+    secret,
   });
   return {
     app,
+    secret,
     pool,
     kv,
     cache,

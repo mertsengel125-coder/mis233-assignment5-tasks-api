@@ -46,6 +46,31 @@ export default function App() {
     if (token) load(token);
   }, [token, load]);
 
+  useEffect(() => {
+    if (!token) return;
+    let stopped = false;
+    let socket: WebSocket | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const connect = () => {
+      const url = new URL("/ws", globalThis.location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      url.searchParams.set("token", token);
+      socket = new WebSocket(url);
+      socket.onmessage = () => {
+        void load(token);
+      };
+      socket.onclose = () => {
+        if (!stopped) timer = setTimeout(connect, 2000);
+      };
+    };
+    connect();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      socket?.close();
+    };
+  }, [token, load]);
+
   async function auth(kind: "register" | "login") {
     setMessage("");
     try {

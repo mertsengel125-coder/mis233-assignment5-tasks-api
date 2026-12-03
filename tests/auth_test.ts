@@ -92,7 +92,7 @@ Deno.test("expired JWT cannot authorize a request", async () => {
   await using f = await fixture();
   const user = await account(f);
   const expired = await tokenService(
-    "development-only-secret-not-for-production-2024501012",
+    f.secret,
   ).sign(user.id, "user", -1);
   await error(await request(f, "/api/tasks", "GET", undefined, expired), 401);
 });

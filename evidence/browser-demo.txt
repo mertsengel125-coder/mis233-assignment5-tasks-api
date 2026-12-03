@@ -1,0 +1,13 @@
+Arif Mert Şengel — 2024501012
+Observed 3 December 2026 using two real in-app browser tabs at http://127.0.0.1:5173/.
+Disposable local account: browser-demo@example.com.
+1. Register in the first tab: welcome task appeared.
+2. Log into the same account in the second tab: the same welcome task appeared.
+3. Add "Two-tab realtime proof — MIS233" in tab one.
+   Both tabs showed that title and status todo without reloading tab two.
+4. Click its todo button in tab two.
+   Both tabs showed in-progress without reloading tab one.
+5. Click its delete button in tab one.
+   Tab two immediately returned to only the welcome task, without a page reload.
+The demo tabs were closed after verification.
+Automated cross-user socket isolation is separately tested in tests/websocket_test.ts.

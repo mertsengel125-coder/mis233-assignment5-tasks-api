@@ -2,6 +2,7 @@
 import { createRoute, OpenAPIHono, type RouteConfig, z } from "@hono/zod-openapi";
 import type { Handler } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { bodyLimit } from "hono/body-limit";
 import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
 import { tasks, users } from "./schema.ts";
@@ -14,8 +15,7 @@ import {
   tokenService,
 } from "./auth.ts";
 import { ApiError, failure, jsonBody, parse } from "./errors.ts";
-import { Credentials, Id, NoQuery, TaskBody, TaskQuery } from "./validation.ts";
-import { developmentSecret } from "./config.ts";
+import { Credentials, Id, NoQuery, TaskBody, TaskQuery, WsQuery } from "./validation.ts";
 import type { Pool } from "./pool.ts";
 import type { TaskCache } from "./cache.ts";
 import { Attachments } from "./files.ts";
@@ -28,6 +28,7 @@ export type RequestLog = {
   status: number;
   ms: number;
   requestId: string;
+  diagnostic?: { type: string; frames: string[] };
 };
 export type AppOptions = {
   secret?: string;
@@ -66,7 +67,10 @@ const issues = (err: z.ZodError) =>
   }));
 export function createApp(database: Db, options: AppOptions = {}) {
   const now = options.now ?? Date.now,
-    tokens = tokenService(options.secret ?? developmentSecret, now);
+    tokens = tokenService(
+      options.secret ?? (crypto.randomUUID() + crypto.randomUUID()),
+      now,
+    );
   const files = options.attachments ?? new Attachments("./uploads");
   const live = options.live ?? new LiveUpdates(), limit = new LoginLimit(now);
   const app = new OpenAPIHono<Env>({
@@ -88,6 +92,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
       status: c.res.status,
       ms: Math.round(performance.now() - start),
       requestId,
+      ...(c.get("diagnostic") ? { diagnostic: c.get("diagnostic") } : {}),
     };
     (options.log ?? ((line) => console.log(JSON.stringify(line))))(entry);
   });
@@ -103,6 +108,12 @@ export function createApp(database: Db, options: AppOptions = {}) {
       return failure(c, 400, "validation failed", issues(err));
     }
     if (err instanceof ApiError) return failure(c, err.status, err.message);
+    // Keep stack locations on the server, excluding messages that may contain SQL parameters.
+    c.set("diagnostic", {
+      type: err.name,
+      frames: (err.stack ?? "").split("\n")
+        .map((line) => line.trim()).filter((line) => line.startsWith("at ")).slice(0, 5),
+    });
     return failure(c, 500, "internal error");
   });
   const add = (
@@ -243,6 +254,14 @@ export function createApp(database: Db, options: AppOptions = {}) {
   );
 
   app.use("/api/*", requireAuth(tokens));
+  // Bound the multipart stream before parsing or taking a pool connection.
+  app.use(
+    "/api/tasks/:id/attachment",
+    bodyLimit({
+      maxSize: 1_050_000,
+      onError: (c) => failure(c, 413, "multipart body too large"),
+    }),
+  );
   // Tasks borrow one connection for the entire request and always return it.
   app.use("/api/*", async (c, next) => {
     if (options.pool && /^\/api\/tasks(?:\/|$)/.test(c.req.path)) {
@@ -432,9 +451,22 @@ export function createApp(database: Db, options: AppOptions = {}) {
       let updated: typeof task;
       try {
         [updated] = await db.update(tasks).set({ attachment: name }).where(
-          own(id, userId),
+          and(
+            own(id, userId),
+            task.attachment
+              ? eq(tasks.attachment, task.attachment)
+              : isNull(tasks.attachment),
+          ),
         ).returning();
-        if (!updated) throw new ApiError(404, "not found");
+        if (!updated) {
+          const exists = await db.select({ id: tasks.id }).from(tasks).where(
+            own(id, userId),
+          );
+          throw new ApiError(
+            exists.length ? 409 : 404,
+            exists.length ? "attachment changed; retry upload" : "not found",
+          );
+        }
       } catch (err) {
         await files.remove(name);
         throw err;
@@ -446,7 +478,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
     byId,
     TaskSchema,
     200,
-    [400, 404, 413, 415],
+    [400, 404, 409, 413, 415],
   );
   // A binary multipart schema is documentation-only: File validation is performed by parseBody + Attachments.
   app.openAPIRegistry.registerPath({
@@ -470,7 +502,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
     responses: {
       200: { description: "Updated task", content: json(TaskSchema) },
       ...Object.fromEntries(
-        [400, 401, 404, 413, 415, 500].map(
+        [400, 401, 404, 409, 413, 415, 500].map(
           (code) => [code, { description: `HTTP ${code}`, content: json(ErrorSchema) }],
         ),
       ),
@@ -499,15 +531,51 @@ export function createApp(database: Db, options: AppOptions = {}) {
     200,
     [400, 404],
   );
-  add(
-    "get",
-    "/ws",
-    "Authenticated WebSocket updates (query token)",
+  app.openAPIRegistry.registerPath({
+    method: "get",
+    path: "/api/tasks/{id}/attachment",
+    summary: "Download owned image bytes",
+    security: [{ Bearer: [] }],
+    request: byId,
+    responses: {
+      200: {
+        description: "Image bytes",
+        content: {
+          "image/png": {
+            schema: z.string().openapi({ type: "string", format: "binary" }),
+          },
+          "image/jpeg": {
+            schema: z.string().openapi({ type: "string", format: "binary" }),
+          },
+        },
+      },
+      ...Object.fromEntries(
+        [400, 401, 404, 500].map(
+          (code) => [code, { description: `HTTP ${code}`, content: json(ErrorSchema) }],
+        ),
+      ),
+    },
+  });
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/ws",
+      summary: "Authenticated WebSocket upgrade",
+      request: { query: WsQuery },
+      responses: {
+        101: {
+          description:
+            "WebSocket connection upgraded; subsequent JSON events have type and task fields",
+        },
+        ...Object.fromEntries(
+          [400, 401, 500].map(
+            (code) => [code, { description: `HTTP ${code}`, content: json(ErrorSchema) }],
+          ),
+        ),
+      },
+    }),
     async (c) => {
-      const { token } = parse(
-        z.strictObject({ token: z.string().default("") }),
-        c.req.query(),
-      );
+      const { token } = parse(WsQuery, c.req.query());
       const identity = await tokens.verify(token);
       if (!identity) throw new ApiError(401, "unauthorized");
       if (c.req.header("upgrade")?.toLowerCase() !== "websocket") {
@@ -520,11 +588,6 @@ export function createApp(database: Db, options: AppOptions = {}) {
       socket.onopen = () => live.add(identity.userId, socket);
       return response;
     },
-    undefined,
-    z.object({ ok: z.boolean() }),
-    101,
-    [400, 401],
-    false,
   );
   app.openAPIRegistry.registerComponent("securitySchemes", "Bearer", {
     type: "http",
