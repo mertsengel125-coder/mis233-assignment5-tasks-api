@@ -85,6 +85,13 @@ export async function error(res: Response, status: number) {
   assertEquals(typeof body.error, "string");
   assert(body.error.length > 0);
   assert(Array.isArray(body.issues));
+  assertEquals(typeof body.requestId, "string");
+  assert(body.requestId.length > 0);
+  assertEquals(body.requestId, res.headers.get("x-request-id"));
+  for (const issue of body.issues) {
+    assert(Array.isArray(issue.path));
+    assertEquals(typeof issue.message, "string");
+  }
   return body;
 }
 export async function task(f: Fixture, token: string, title = "Study MIS233") {

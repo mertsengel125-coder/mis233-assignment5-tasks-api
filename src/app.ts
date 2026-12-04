@@ -1,6 +1,6 @@
 // Arif Mert Şengel — 2024501012
 import { createRoute, OpenAPIHono, type RouteConfig, z } from "@hono/zod-openapi";
-import type { Handler } from "hono";
+import type { Context, Handler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { bodyLimit } from "hono/body-limit";
 import { and, asc, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
@@ -167,11 +167,20 @@ export function createApp(database: Db, options: AppOptions = {}) {
       deleted ? isNotNull(tasks.deletedAt) : isNull(tasks.deletedAt),
     );
   const changed = async (
+    c: Context<Env>,
     userId: number,
     type: string,
     task: typeof tasks.$inferSelect,
   ) => {
-    await options.cache?.invalidate(userId, task.id);
+    try {
+      await options.cache?.invalidate(userId, task.id);
+    } catch (err) {
+      // TaskCache has marked this key dirty: later reads bypass it until recovery.
+      c.set("diagnostic", {
+        type: err instanceof Error ? err.name : "CacheError",
+        frames: [],
+      });
+    }
     live.publish(userId, type, task);
   };
   add(
@@ -322,7 +331,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
         userId: c.get("userId"),
         completedAt: input.status === "done" ? Math.floor(now() / 1000) : null,
       }).returning();
-      await changed(c.get("userId"), "created", task);
+      await changed(c, c.get("userId"), "created", task);
       return c.json(task, 201);
     },
     { ...empty, ...body },
@@ -389,7 +398,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
           : null,
       }).where(own(id, userId)).returning();
       if (!task) throw new ApiError(404, "not found");
-      await changed(userId, "updated", task);
+      await changed(c, userId, "updated", task);
       return c.json(task);
     },
     { ...byId, ...body },
@@ -408,7 +417,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
       })
         .where(own(id, userId)).returning();
       if (!task) throw new ApiError(404, "not found");
-      await changed(userId, "deleted", task);
+      await changed(c, userId, "deleted", task);
       return c.json({ ok: true });
     },
     byId,
@@ -425,7 +434,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
       const [task] = await c.get("database").db.update(tasks).set({ deletedAt: null })
         .where(own(id, userId, true)).returning();
       if (!task) throw new ApiError(404, "not found");
-      await changed(userId, "restored", task);
+      await changed(c, userId, "restored", task);
       return c.json(task);
     },
     byId,
@@ -489,7 +498,7 @@ export function createApp(database: Db, options: AppOptions = {}) {
         throw err;
       }
       try {
-        await changed(userId, "updated", updated);
+        await changed(c, userId, "updated", updated);
       } finally {
         // Cleanup is best effort here; durable queue records survive failures for a later run.
         // Old-file deletion must not turn a committed replacement into a stale-cache 500.

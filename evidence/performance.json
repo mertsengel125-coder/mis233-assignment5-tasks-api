@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-03T08:12:19.623Z",
+  "capturedAt": "2026-12-04T23:02:29.213Z",
   "runtime": {
     "deno": "2.9.8",
     "v8": "15.0.245.2-rusty",
@@ -29,9 +29,9 @@
         "detail": "SCAN tasks"
       }
     ],
-    "medianMs": 0.12004100000001472,
-    "minMs": 0.11308300000001736,
-    "maxMs": 0.15054200000002993,
+    "medianMs": 0.11837499999995771,
+    "minMs": 0.11250000000001137,
+    "maxMs": 0.2319999999999709,
     "samples": 31
   },
   "after": {
@@ -43,9 +43,9 @@
         "detail": "SEARCH tasks USING INDEX idx_tasks_user_status (user_id=? AND status=?)"
       }
     ],
-    "medianMs": 0.09762499999999363,
-    "minMs": 0.09474999999997635,
-    "maxMs": 0.12920800000000554,
+    "medianMs": 0.0962910000000079,
+    "minMs": 0.09387500000002547,
+    "maxMs": 0.11762500000003229,
     "samples": 31
   },
   "allocatedDatabaseGrowthBytes": 0,

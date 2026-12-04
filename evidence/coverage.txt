@@ -1,8 +1,8 @@
 | File                  | Branch % | Function % | Line % |
 | --------------------- | -------- | ---------- | ------ |
-| src/app.ts            |     86.5 |      100.0 |   97.7 |
+| src/app.ts            |     86.4 |      100.0 |   97.7 |
 | src/auth.ts           |     92.1 |      100.0 |   94.1 |
-| src/cache.ts          |    100.0 |      100.0 |  100.0 |
+| src/cache.ts          |     93.9 |      100.0 |   94.6 |
 | src/config.ts         |    100.0 |      100.0 |  100.0 |
 | src/db.ts             |     66.7 |      100.0 |   91.9 |
 | src/errors.ts         |     50.0 |      100.0 |   91.3 |
@@ -14,4 +14,4 @@
 | src/schema.ts         |    100.0 |      100.0 |  100.0 |
 | src/validation.ts     |    100.0 |      100.0 |  100.0 |
 | ui/src/task-update.ts |    100.0 |      100.0 |  100.0 |
-| All files             |     88.5 |      100.0 |   96.7 |
+| All files             |     88.7 |      100.0 |   96.5 |
