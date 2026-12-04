@@ -16,7 +16,7 @@ period.
 | -------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Bonus 8        | Generated OpenAPI, Bearer scheme, docs route and schema tests        | Actual Swagger UI login, Authorize and protected-request demonstration after browser control returns |
 | Bonus 19       | Remote libSQL configuration and durable attachment backup code/tests | Account setup, real public deployment URL and public HTTP evidence                                   |
-| Bonus 20       | Public repository, meaningful commits and real CI history            | A genuine history spanning several days; history currently starts on 3 December 2026                 |
+| Bonus 20       | Public repository, meaningful commits and real CI history            | Review the history: real work is now committed on 3 and 5 December 2026; no dates were rewritten     |
 | Student review | Assisted implementation, tests and recorded development evidence     | The student's own code/README review, adaptations and ability to explain the submitted work          |
 
 AI assistance: Codex assisted with implementation, tests and this initial documentation.
@@ -409,10 +409,10 @@ cache consistency.
 
 The GitHub Actions docker job built and ran the image as user deno, created a named
 volume, registered a user, replaced the container and verified duplicate registration
-returned 409. Actual outputs are in evidence/docker. Recorded image size: 102909094 bytes,
-user: deno. The dependency-install layer precedes source copies to reuse cache. A smaller
-runtime-only manifest/build stage could avoid shipping tooling dependencies; no unmeasured
-size saving is claimed.
+returned 409. Actual outputs are in evidence/docker. Latest recorded image size: 102916808
+bytes, user: deno. The dependency-install layer precedes source copies to reuse cache. A
+smaller runtime-only manifest/build stage could avoid shipping tooling dependencies; no
+unmeasured size saving is claimed.
 
 ```sh
 docker build -t tasks-api .
@@ -459,17 +459,16 @@ Actual observed statuses:
 First register: 201. Same email after container replacement: 409.
 ```
 
-A previous hardening implementation was also rebuilt and tested; its actual job excerpt
-is:
+The latest reviewed implementation was also rebuilt and tested; its actual job excerpt is:
 
 ```text
-Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47075396545
-2026-12-03T09:23:26.5322656Z First register: 201. Same email after container replacement: 409.
-2026-12-03T09:23:26.5682426Z Image size: 102909094 bytes; user: deno
+Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47443737041
+2026-12-04T23:05:47.9214068Z First register: 201. Same email after container replacement: 409.
+2026-12-04T23:05:47.9472386Z Image size: 102916808 bytes; user: deno
 ```
 
-The original response artifacts are from run 47062953354; the historical excerpt
-identifies run 47075396545. No response body was reconstructed or invented.
+The original response bodies above are from run 47062953354; the latest excerpt identifies
+run 47443737041 (implementation fc6968f). No response body was reconstructed or invented.
 
 ## Bonus 18: Continuous integration
 
@@ -479,15 +478,15 @@ test step failed while preceding checks succeeded. Main excludes that test and i
 submission branch.
 
 - Green run (verification + Docker):
-  https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47075396545
+  https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47443737041
 - Intentional red run:
   https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47063329991
 
-These are genuine recorded runs. The green link above verifies implementation commit
-8d6744f and 85 tests. A later completed run verifies 43beb02 with 91 tests and Docker:
+These are genuine recorded runs. The green link verifies implementation commit fc6968f,
+including all 94 tests, real WebSocket integration, Docker build, non-root execution and
+volume persistence. The previous 91-test audit run is also preserved:
 https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47159835894.
-The new 94-test cache-outage review is checked locally and will have its own CI run; the
-earlier runs are retained as historical evidence.
+Later documentation-only commits may have separate CI runs.
 
 ## Bonus 19: Deploy
 
