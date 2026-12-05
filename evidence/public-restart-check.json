@@ -1,0 +1,14 @@
+{
+  "capturedAt": "2026-12-05T23:33:38.539882+00:00",
+  "base": "https://mis233-assignment5-tasks-api.onrender.com",
+  "restart": "Student reported restarting the Render service and Live state in chat. Platform restart event not fetched through API.",
+  "loginStatus": 200,
+  "taskId": 2,
+  "taskReadStatus": 200,
+  "taskMetadataIdentical": true,
+  "attachmentStatus": 200,
+  "attachmentBytes": 338637,
+  "attachmentSha256": "4376305a3af12b2178c4469cc4f1dbcb479b1c55b09771a45b87c565e9df7f4d",
+  "attachmentBytesIdenticalToBaseline": true,
+  "note": "Independent curl reads after reported restart. No credentials or JWT recorded. Download succeeds; this does not by itself prove local-file loss or which storage layer served the bytes."
+}

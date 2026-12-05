@@ -1,0 +1,12 @@
+{
+  "capturedAt": "2026-12-05T23:34:24.407Z",
+  "base": "https://mis233-assignment5-tasks-api.onrender.com",
+  "badTokenStatus": 401,
+  "realWebSocketConnections": 3,
+  "ownClient1Received": true,
+  "ownClient2Received": true,
+  "otherUserEvents": 0,
+  "eventType": "created",
+  "taskId": 10,
+  "note": "Actual WSS connections through Render; independent disposable accounts. No credentials recorded. Other-user observation window is 500ms after own events."
+}

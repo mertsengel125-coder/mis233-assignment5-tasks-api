@@ -1,0 +1,53 @@
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/health'
+Actual HTTP status: 200
+Actual JSON response:
+{
+  "ok": true
+}
+
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/readyz'
+Actual HTTP status: 200
+Actual JSON response:
+{
+  "ready": true
+}
+
+Request: curl -sS -X POST 'https://mis233-assignment5-tasks-api.onrender.com/auth/register' -H 'content-type: application/json' -d '{"email": "audit-ec7b5819bc6b@example.com", "password": "[REDACTED_GENERATED_PASSWORD]"}'
+Actual HTTP status: 201
+Actual JSON response:
+{
+  "id": 3,
+  "email": "audit-ec7b5819bc6b@example.com"
+}
+
+Request: curl -sS -X POST 'https://mis233-assignment5-tasks-api.onrender.com/auth/login' -H 'content-type: application/json' -d '{"email": "audit-ec7b5819bc6b@example.com", "password": "[REDACTED_GENERATED_PASSWORD]"}'
+Actual HTTP status: 200
+Actual JSON response:
+{
+  "token": "[REDACTED]"
+}
+
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/api/tasks'
+Actual HTTP status: 401
+Actual JSON response:
+{
+  "error": "unauthorized",
+  "issues": [],
+  "requestId": "5c904114-60ef-490c-87b2-9b6d11403808"
+}
+
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/api/tasks?limit=101' -H "Authorization: Bearer $AUDIT_TOKEN"
+Actual HTTP status: 400
+Actual JSON response:
+{
+  "error": "validation failed",
+  "issues": [
+    {
+      "path": [
+        "limit"
+      ],
+      "message": "Too big: expected number to be <=100"
+    }
+  ],
+  "requestId": "eeb9dd68-6bae-44c1-a83b-43178aec753d"
+}

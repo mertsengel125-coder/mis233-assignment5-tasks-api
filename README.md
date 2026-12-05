@@ -4,20 +4,23 @@ MIS233 Assignment 5. TypeScript on Deno 2, Hono, Drizzle and SQLite/libSQL.
 
 ## Current verification and remaining work
 
-The required API and locally verifiable bonuses are implemented. The test suite currently
-has 94 passing tests, including real WebSocket connections, transaction rollback,
-migration upgrades, concurrent API writes, ownership, upload boundaries and cache races.
-Docker build and persistence were verified on GitHub Actions. Public deployment is still
-pending account setup; no public API URL or deployment result is claimed yet. Git history
-starts on 3 December 2026; it has not been backdated to suggest a longer development
-period.
+The required API and locally verifiable bonuses are implemented; the last local, clean
+archive and CI verification passed all 94 tests. The public API is now running on Render
+from the Docker image with a hosted Turso libSQL database:
+https://mis233-assignment5-tasks-api.onrender.com
 
-| Evidence item  | Already verified                                                     | Still pending                                                                                        |
-| -------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Bonus 8        | Generated OpenAPI, Bearer scheme, docs route and schema tests        | Actual Swagger UI login, Authorize and protected-request demonstration after browser control returns |
-| Bonus 19       | Remote libSQL configuration and durable attachment backup code/tests | Account setup, real public deployment URL and public HTTP evidence                                   |
-| Bonus 20       | Public repository, meaningful commits and real CI history            | Review the history: real work is now committed on 3 and 5 December 2026; no dates were rewritten     |
-| Student review | Assisted implementation, tests and recorded development evidence     | The student's own code/README review, adaptations and ability to explain the submitted work          |
+On 6 December 2026 the student demonstrated Swagger registration, login, Authorize, owned
+CRUD/restore, logout rejection, second-user isolation and image upload/download. The
+assistant independently verified public health/readiness, 32 additional HTTP requests,
+three real public WebSocket connections and unchanged task/image data after the restart
+reported by the student. Evidence attribution and limits are recorded below.
+
+| Evidence item  | Verified                                                                           | Remaining                                                          |
+| -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Bonus 8        | Real public Swagger login, Authorize and protected HTTP requests                   | Student review of the explanation                                  |
+| Bonus 19       | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Student review; Free-host scheduling limit stated in Bonus 14      |
+| Bonus 20       | Public repo, meaningful history with real work on 3, 5 and 6 December              | Final submission review; no backdated commits                      |
+| Student review | Actual student manual checks recorded separately from assistant checks             | Review/adapt explanations and be able to defend the submitted code |
 
 AI assistance: Codex assisted with implementation, tests and this initial documentation.
 The student must review, adapt and be able to explain the submitted work. The development
@@ -286,6 +289,10 @@ describe image bytes. `evidence/openapi.json` is a real snapshot. `/docs` loads 
 from its pinned major CDN URL and needs network access for those assets. The docs test
 checks paths, security and multipart schema.
 
+The student also completed the actual public Swagger login/Authorize/protected-route flow
+on 6 December; see evidence/public-manual-demo.txt. The prior pending manual demo is now
+complete, while student review of the submitted explanations remains pending.
+
 ## Bonus 9: Roles (RBAC)
 
 Users default to user; the local demo seed creates a separate admin. requireRole protects
@@ -354,6 +361,11 @@ deletion in tab one disappeared in tab two. See `evidence/browser-demo.txt`. Aut
 real sockets also check isolation from another user. The map is per process;
 multi-instance fanout would need shared pub/sub and is not claimed here.
 
+The public Render transport was independently checked with three actual WSS connections:
+both clients of one user received the created event, while a second user's client received
+zero events in the stated observation window. An invalid token returned 401. See
+evidence/public-websocket-check.json.
+
 ## Bonus 14: A background job with Deno.cron
 
 purgeOldDone is independent of scheduling. It deletes done tasks whose completedAt is
@@ -376,6 +388,13 @@ Actual output from two invocations during the temporary every-minute schedule:
 
 The full captured log is evidence/cron.log; removed=0 means the job ran but found no
 eligible rows in that temporary database.
+
+Hosting limit: on Render Free, 15 minutes of inactivity can stop the service. Deno.cron
+cannot execute while that process is stopped; daily execution on that free host is not
+guaranteed. The unit tests and real temporary minute-schedule logs above demonstrate the
+handout's requested job proof. Continuous hosted scheduling would require an always-on
+service or a separately configured scheduler; neither is claimed here. See
+https://render.com/docs/free for the platform behavior.
 
 ## Bonus 15: Rate limit on login
 
@@ -490,39 +509,52 @@ Later documentation-only commits may have separate CI runs.
 
 ## Bonus 19: Deploy
 
-**Pending, not claimed as completed.** Remote libSQL URL/authToken configuration and
-durable upload backup are implemented. No account, application or public endpoint result
-has been invented.
+Public API: https://mis233-assignment5-tasks-api.onrender.com Public docs:
+https://mis233-assignment5-tasks-api.onrender.com/docs
 
-After the account holders complete Deno Deploy and Turso registration:
+The student signed in to Deno Deploy but its console displayed **New signups are closed**
+and refused new organizations. The student relayed course guidance allowing a Docker image
+on Render or Fly.io instead; this submission uses Render's Docker deployment with Turso.
+This is not presented as a deployment on Deno Deploy.
 
-1. Create a libSQL database in Turso and put URL/token in secret environment variables.
-2. Use an independent random JWT_SECRET, APP_ENV=production, PORT=8000 and POOL_SIZE=3.
-3. Point Deploy at this repository, src/main.ts and the committed deno.json. KV/cron
-   features are declared there. Choose writable ephemeral paths for the local upload/cache
-   copies.
-4. Run migrations against the remote DB before opening production traffic; the startup
-   migration check then has no pending changes. Never run the demo seed in production.
-5. Deploy and capture real public /health, register/login and ownership outputs. Verify
-   data and uploaded bytes survive instance replacement. Add the real URL, logs and steps
-   here.
+Actual setup on 6 December 2026:
 
-The local KV cache and socket map are not shared across Deploy instances. A shared KV
-store and pub/sub are required for stronger global consistency/live fanout. Remote upload
-bytes already have a DB fallback. Current platform guidance was checked against:
-https://docs.deno.com/deploy/getting_started/ and
-https://docs.turso.tech/sdk/ts/quickstart . The platform/runtime details must be checked
-during the actual deployment instead of assuming that older handout commands still match
-the dashboard.
+1. Create a free Turso libSQL database in the Frankfurt region and a read/write DB token.
+2. Link the GitHub main branch to a Render Web Service using Docker and the root
+   Dockerfile.
+3. Select Frankfurt and Free compute. Supply DATABASE_URL and DATABASE_AUTH_TOKEN,
+   APP_ENV=production, PORT=8000, POOL_SIZE=3, a generated independent JWT_SECRET,
+   UPLOAD_DIR=/data/uploads, KV_PATH=/data/cache.sqlite, CRON_ENABLED=true and
+   CRON_SCHEDULE=`0 3 * * *`. Secrets are stored in Render configuration, not Git.
+4. Use /readyz as the health check. Startup applied generated migrations to the remote DB.
+5. Render showed Deploy succeeded / Live for source 3817e13. Public health and readiness
+   returned 200. Student Swagger checks and independent public HTTP/WSS checks followed.
+6. The student restarted the service and reported Live again. Independent curl reads then
+   returned the same task2 metadata and the same 338637-byte attachment, with SHA256
+   `4376305a3af12b2178c4469cc4f1dbcb479b1c55b09771a45b87c565e9df7f4d`.
+
+Evidence: evidence/public-manual-demo.txt (student actions),
+evidence/public-gap-check.json (32 assistant curl requests),
+evidence/public-websocket-check.json (actual public WSS), and
+evidence/public-restart-check.json (before/after image and metadata comparison). The
+reported platform restart was not independently fetched through Render's API. Matching
+bytes after restart do not alone prove local disk loss or identify the serving storage
+layer; the separate cold-directory integration test exercises the DB fallback explicitly.
+Public curl commands and actual outputs are included at the end of this README.
+
+Render Free has ephemeral local files; users/tasks and attachment backups live in Turso.
+Its idle sleep pauses in-process cron; see Bonus 14. The local KV/rate counters and socket
+map are per process; no distributed cache consistency or cross-instance pub/sub is
+claimed.
 
 ## Bonus 20: Git repository
 
 The repository above is public as requested. Main retains separate commits for the
 starter, required session implementation, bonus services, tests/CI, and
 evidence/documentation. The intentional CI failure is isolated in its branch. .env,
-database files, uploads, dependencies and coverage are ignored. History began on 3
-December 2026; a several-day history is not claimed. The student's actual review and
-further changes should be committed at their real times.
+database files, uploads, dependencies and coverage are ignored. History contains real work
+on 3, 5 and 6 December 2026. Student review and further changes are recorded at their real
+times; no author dates were rewritten.
 
 ## My own log
 
@@ -572,6 +604,16 @@ submission.
    outages no longer turn committed mutations into 500; three fault-injection tests cover
    updates/deletion/restore, read/fill failures and in-flight reads. Restart/distributed
    limitations are stated in Bonus 16 rather than claiming stronger guarantees.
+
+10. **Deno Deploy account restriction (6 December).** The student's console displayed
+    `New signups are closed` and said new organizations cannot be created. Course guidance
+    relayed by the student permitted Docker on Render/Fly.io. The existing tested
+    Dockerfile was deployed on Render with remote Turso; public readiness returned 200.
+    Render Free's ephemeral storage and idle-sleep limits are explicitly documented above.
+11. **Swagger examples versus actual responses.** During the student's manual checks, the
+    `Example Value` section was initially mistaken for an executed response. The student
+    then checked `Server response` after Execute and observed real status/body results.
+    These actions are attributed to the student in the manual evidence file.
 
 ## Measured SQL results
 
@@ -916,4 +958,67 @@ content-length: 84
 date: Fri, 04 Dec 2026 23:03:10 GMT
 
 {"error":"not found","issues":[],"requestId":"98176778-741f-4dc6-b174-9ee0858b98a4"}
+```
+
+## Public deployment: actual curl evidence (6 December 2026)
+
+These commands express the actual curl requests recorded in public-gap-check.json. The
+generated password and returned JWT are redacted; use your own disposable account and
+login token to reproduce. Statuses and non-secret response fields are unchanged. The
+capture used curl status output; the status labels below do not invent HTTP headers.
+
+```text
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/health'
+Actual HTTP status: 200
+Actual JSON response:
+{
+  "ok": true
+}
+
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/readyz'
+Actual HTTP status: 200
+Actual JSON response:
+{
+  "ready": true
+}
+
+Request: curl -sS -X POST 'https://mis233-assignment5-tasks-api.onrender.com/auth/register' -H 'content-type: application/json' -d '{"email": "audit-ec7b5819bc6b@example.com", "password": "[REDACTED_GENERATED_PASSWORD]"}'
+Actual HTTP status: 201
+Actual JSON response:
+{
+  "id": 3,
+  "email": "audit-ec7b5819bc6b@example.com"
+}
+
+Request: curl -sS -X POST 'https://mis233-assignment5-tasks-api.onrender.com/auth/login' -H 'content-type: application/json' -d '{"email": "audit-ec7b5819bc6b@example.com", "password": "[REDACTED_GENERATED_PASSWORD]"}'
+Actual HTTP status: 200
+Actual JSON response:
+{
+  "token": "[REDACTED]"
+}
+
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/api/tasks'
+Actual HTTP status: 401
+Actual JSON response:
+{
+  "error": "unauthorized",
+  "issues": [],
+  "requestId": "5c904114-60ef-490c-87b2-9b6d11403808"
+}
+
+Request: curl -sS -X GET 'https://mis233-assignment5-tasks-api.onrender.com/api/tasks?limit=101' -H "Authorization: Bearer $AUDIT_TOKEN"
+Actual HTTP status: 400
+Actual JSON response:
+{
+  "error": "validation failed",
+  "issues": [
+    {
+      "path": [
+        "limit"
+      ],
+      "message": "Too big: expected number to be <=100"
+    }
+  ],
+  "requestId": "eeb9dd68-6bae-44c1-a83b-43178aec753d"
+}
 ```

@@ -1,0 +1,31 @@
+Arif Mert Şengel — 2024501012
+Public manual Swagger verification — 6 December 2026 (Europe/Istanbul)
+API: https://mis233-assignment5-tasks-api.onrender.com
+Deployed source shown in Render screenshot: 3817e13.
+Hosting: Render Docker + hosted Turso libSQL. User reports instructor permits Docker
+on Render or Fly.io instead of Deno Deploy; Deno console screenshot states new signups closed.
+
+Evidence attribution: registration 201 is visible in the supplied screenshot; the
+following Swagger actions were executed by the student and their results reported
+in this chat, not independently replayed by the assistant. No tokens/passwords recorded.
+
+1. Register first disposable account: 201, safe id/email response (user id1).
+2. Login: 200, token returned.
+3. Swagger Authorize then owned task list: student confirmed success.
+4. Create 'MIS233 canlı yayın kontrolü': 201, task id2; list contains it.
+5. PUT task2 to done: 200; GET task2: 200, status done.
+6. DELETE task2: 200; GET: 404; restore: 200; GET: 200.
+7. Swagger Logout then list tasks: 401.
+8. Register/login second disposable account and Authorize: student reports success.
+9. Second account GET task2: 404; own list: 200 with its own welcome task,
+   without the first account's named task.
+
+Assistant independently checked public /health and /readyz with curl: HTTP200,
+{"ok":true} and {"ready":true}; see chat tool output dated 6 December local time.
+
+Remaining public checks: attachment upload/download, replacement/cold-instance data
+persistence, scheduled cleanup behavior on sleeping Free service. README refresh,
+student explanation/review and final submission are not yet complete.
+
+10. First account uploaded attachment to task2: student reports HTTP200. Download:
+    HTTP200 and same image displayed. Byte-for-byte equality not yet independently claimed.

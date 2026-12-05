@@ -1,0 +1,448 @@
+{
+  "base": "https://mis233-assignment5-tasks-api.onrender.com",
+  "capturedAt": "2026-12-06 Europe/Istanbul",
+  "note": "Real curl HTTP requests; generated disposable credentials omitted; JWT values redacted. Synthetic tasks retained for audit, student task2 unchanged.",
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "ok": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "ready": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "unauthorized",
+        "issues": [],
+        "requestId": "5c904114-60ef-490c-87b2-9b6d11403808"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/missing",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "not found",
+        "issues": [],
+        "requestId": "92c72c52-e757-4c54-89c9-3ebe304ee088"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/register",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "invalid JSON body",
+        "issues": [],
+        "requestId": "710c7f47-15d0-4e7c-b98b-6a97ac6a6f21"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/register",
+      "expected": 201,
+      "actual": 201,
+      "response": {
+        "id": 3,
+        "email": "audit-ec7b5819bc6b@example.com"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/register",
+      "expected": 409,
+      "actual": 409,
+      "response": {
+        "error": "email already registered",
+        "issues": [],
+        "requestId": "e4a48ab8-089f-4986-a013-49bfa1a9fcb8"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "invalid email or password",
+        "issues": [],
+        "requestId": "0e1fd635-511f-42c2-b625-bb1a126e19d6"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "token": "[REDACTED]"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "validation failed",
+        "issues": [
+          {
+            "path": [
+              "status"
+            ],
+            "message": "Invalid option: expected one of \"todo\"|\"in-progress\"|\"done\""
+          }
+        ],
+        "requestId": "bb029783-a044-4175-b409-fbc623293717"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "validation failed",
+        "issues": [
+          {
+            "path": [
+              "title"
+            ],
+            "message": "Too small: expected string to have >=1 characters"
+          }
+        ],
+        "requestId": "b0c95aef-ad95-406c-8613-a42b0af5d8b4"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks?page=0",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "validation failed",
+        "issues": [
+          {
+            "path": [
+              "page"
+            ],
+            "message": "Too small: expected number to be >=1"
+          }
+        ],
+        "requestId": "fc26c767-c676-4586-af43-3058504bc3cd"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks?limit=101",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "validation failed",
+        "issues": [
+          {
+            "path": [
+              "limit"
+            ],
+            "message": "Too big: expected number to be <=100"
+          }
+        ],
+        "requestId": "eeb9dd68-6bae-44c1-a83b-43178aec753d"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks?status=invalid",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "validation failed",
+        "issues": [
+          {
+            "path": [
+              "status"
+            ],
+            "message": "Invalid option: expected one of \"todo\"|\"in-progress\"|\"done\""
+          }
+        ],
+        "requestId": "b3beb1c0-b182-4899-b5c6-8d79dd7be8bc"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "expected": 201,
+      "actual": 201,
+      "response": {
+        "id": 5,
+        "userId": 3,
+        "title": "Public pagination 0",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": null,
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796513186
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "expected": 201,
+      "actual": 201,
+      "response": {
+        "id": 6,
+        "userId": 3,
+        "title": "Public pagination 1",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": null,
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796513186
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "expected": 201,
+      "actual": 201,
+      "response": {
+        "id": 7,
+        "userId": 3,
+        "title": "Public pagination 2",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": 1796513186,
+        "attachment": null,
+        "status": "done",
+        "priority": "medium",
+        "createdAt": 1796513186
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks?page=2&limit=2",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "items": [
+          {
+            "id": 6,
+            "userId": 3,
+            "title": "Public pagination 1",
+            "dueDate": null,
+            "deletedAt": null,
+            "completedAt": null,
+            "attachment": null,
+            "status": "todo",
+            "priority": "medium",
+            "createdAt": 1796513186
+          },
+          {
+            "id": 7,
+            "userId": 3,
+            "title": "Public pagination 2",
+            "dueDate": null,
+            "deletedAt": null,
+            "completedAt": 1796513186,
+            "attachment": null,
+            "status": "done",
+            "priority": "medium",
+            "createdAt": 1796513186
+          }
+        ],
+        "page": 2,
+        "limit": 2,
+        "total": 4
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks?status=done",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "items": [
+          {
+            "id": 7,
+            "userId": 3,
+            "title": "Public pagination 2",
+            "dueDate": null,
+            "deletedAt": null,
+            "completedAt": 1796513186,
+            "attachment": null,
+            "status": "done",
+            "priority": "medium",
+            "createdAt": 1796513186
+          }
+        ],
+        "page": 1,
+        "limit": 20,
+        "total": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/me/summary",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "todo": 3,
+        "in-progress": 0,
+        "done": 1
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/users",
+      "expected": 403,
+      "actual": 403,
+      "response": {
+        "error": "forbidden",
+        "issues": [],
+        "requestId": "9267facc-b909-457d-a7a8-e89d0073c441"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/2",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "not found",
+        "issues": [],
+        "requestId": "1dc89c42-e1ae-4c03-8c1d-8aae5dc8f818"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tasks/2",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "not found",
+        "issues": [],
+        "requestId": "f4c9a484-ba2a-4b2e-b147-74fc6e0de183"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/2",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "not found",
+        "issues": [],
+        "requestId": "4baf9d78-549b-420e-b7f0-c99abb75f51e"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/2/attachment",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "attachment not found",
+        "issues": [],
+        "requestId": "0513c708-b10c-458e-b7eb-e4b016cf08b9"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/999999999",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "not found",
+        "issues": [],
+        "requestId": "89fbf20d-048f-45a1-8811-0eee6cdc6ba2"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "invalid email or password",
+        "issues": [],
+        "requestId": "7e3ef734-13af-4780-9d94-bc079a458ca1"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "invalid email or password",
+        "issues": [],
+        "requestId": "e2980a9d-d3f8-400f-9add-ae8e41872684"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "invalid email or password",
+        "issues": [],
+        "requestId": "93415d45-bdb7-425d-ab55-ed9da9f9070e"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "invalid email or password",
+        "issues": [],
+        "requestId": "723910c9-ccf0-4d7b-b765-75c73fdc9cab"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 401,
+      "actual": 401,
+      "response": {
+        "error": "invalid email or password",
+        "issues": [],
+        "requestId": "042a1b23-467f-4478-bd1b-98688491a3c8"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 429,
+      "actual": 429,
+      "response": {
+        "error": "too many login attempts",
+        "issues": [],
+        "requestId": "c01eec90-5fa6-4e4f-9fe1-29210f2090be"
+      }
+    }
+  ]
+}
