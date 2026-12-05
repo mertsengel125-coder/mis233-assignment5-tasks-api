@@ -116,6 +116,73 @@ issues array. The same requestId appears in the response header and access log. 
 exception messages, SQL parameters, passwords, Authorization values and WebSocket token
 queries are not included in access logs.
 
+## My explanation of the public verification
+
+I wrote my initial explanations in Turkish after carrying out the Swagger checks. The
+English notes below were translated with assistance, with technical clarifications from
+review. The student's confirmation of those clarifications and review of the remaining
+bonus implementation are still in progress.
+
+**What does the application do?**
+
+This is a task-tracking application where users register, log in and manage their own
+tasks. A user can add, list, update and delete tasks, but cannot access another user's
+tasks. I also tested restoring a deleted task and uploading/downloading its image.
+
+**Why did we use Render and Turso?**
+
+We used Render to run the backend and make it accessible over the internet. Turso stores
+the application data in a persistent database separate from the running application. The
+tasks are saved there, so restarting the application on Render does not remove them; the
+application can read them again after startup. The hosting issue concerns temporary local
+files as well as memory: a local SQLite file would be on disk, but Render Free does not
+preserve changes to that disk across restarts.
+
+**What is the login token for, and why did Swagger Logout produce 401?**
+
+After a successful login, the server returns a token that identifies the user on later
+requests. I entered it in Swagger's Authorize field to call protected routes. Swagger
+Logout removed that authorization from subsequent requests, so the request without a token
+received 401 Unauthorized. Review clarification: Logout in this UI did not revoke the JWT
+on the server; an otherwise valid copied token remains usable until its expiry. This test
+demonstrated rejection of an unauthenticated request, rather than token revocation.
+
+**Why did the second account receive 404 for the first account's task?**
+
+Each task belongs to a user. The server checks both the requested task ID and the ID of
+the authenticated user. I received 404 when the second account requested the first
+account's task because it did not own that task. Its own list still returned 200. This
+prevents a user from reading or changing another user's tasks. Returning the same 404 for
+an inaccessible task and a missing task also avoids revealing its existence.
+
+**How could I restore a task after deleting it?**
+
+The DELETE route marks a task as deleted instead of immediately removing its database row.
+This is soft delete. Restore clears that marker, making the task visible again. I observed
+DELETE 200, GET 404, restore 200 and GET 200. This applies to soft deletion; the separate
+cleanup job physically removes sufficiently old completed tasks, which can no longer be
+restored through this route.
+
+**Where did I get stuck during deployment?**
+
+After signing in with GitHub, the Deno Deploy console displayed "New signups are closed"
+and did not allow me to create an organization. We switched to Docker hosting on Render
+under the alternative course guidance I relayed. Turso remained the persistent database.
+
+**What did I confuse in Swagger?**
+
+I initially confused Example Value with Server response. In the Responses section, Example
+Value shows a sample response, while Server response shows the actual result after I send
+the request with Execute. I checked the real status and response body there, rather than
+treating the example as evidence that the request succeeded.
+
+**What is the limitation of the free hosting service?**
+
+Render Free can sleep when unused, making the next request wait for the application to
+start again. While the process is stopped, its in-process scheduled cleanup cannot run. I
+should therefore not assume that the job always executes at its configured time on this
+free host. The local cron proof and tests are recorded separately from this limit.
+
 ## Route contract
 
 | Method | Route                     | Access / success                                |
