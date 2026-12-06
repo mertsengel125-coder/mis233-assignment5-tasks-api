@@ -3,7 +3,7 @@ import type { tasks } from "./schema.ts";
 export type Task = typeof tasks.$inferSelect;
 export class TaskCache {
   // SQL remains authoritative if a cache invalidation fails in this process.
-  private dirty = new Set<string>();
+  private dirty = new Map<string, symbol>();
   constructor(
     private kv: Pick<Deno.Kv, "get" | "atomic">,
     private ttl = 60_000,
@@ -53,9 +53,11 @@ export class TaskCache {
   }
   async invalidate(userId: number, id: number) {
     const localKey = `${userId}:${id}`;
-    this.dirty.add(localKey);
+    const marker = Symbol();
+    this.dirty.set(localKey, marker);
     await this.kv.atomic().set(["task-revision", userId, id], crypto.randomUUID())
       .delete(["task", userId, id]).commit();
-    this.dirty.delete(localKey);
+    // An older success must not erase the marker left by a newer failed invalidation.
+    if (this.dirty.get(localKey) === marker) this.dirty.delete(localKey);
   }
 }

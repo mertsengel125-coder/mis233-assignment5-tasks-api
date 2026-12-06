@@ -1,0 +1,31 @@
+Arif Mert Şengel — 2024501012
+Pre-submission technical review, 6 December 2026 (Europe/Istanbul).
+
+Starting source: 76dfb46. Existing suite:94 passed before review.
+New regression: tests/cache_overlap_test.ts deliberately delays a revision read and an
+older successful KV commit response; a newer invalidation fails while SQL changes.
+Before fix: test failed, actual title Study MIS233 versus expected Latest committed row.
+Cause: older success unconditionally removed the Set-based dirty key of the newer failure.
+Fix: Map stores a unique Symbol per invalidation; clear only if the marker is still current.
+After fix: cache_overlap +cache_failure +cache_upload suites10passed; full suite95passed.
+All gates/watchdogs are cleaned in finally; this is a state/result regression, not a
+comparison against a copied implementation.
+
+Schema consistency: deno task db:generate in a separate extracted copy reported
+No schema changes, nothing to migrate. Four current tables and six migrations.
+Data-upgrade, constraints, transaction rollback, idempotent seed, foreign owner and
+purge boundaries were also inspected against the unit/integration tests.
+Mixed write probe:25 concurrent register/create/update/upload HTTP requests through
+fresh local app all returned201/200; pool ended active0/waiting0/capacity3.
+UI: TypeScript noEmit and Vite production build passed.
+Public file audit:16 real HTTP checks passed for exact1MB bytes, oversize413, MIME and
+signature415, missing file400, cache refresh, replacement and delete-hidden download404.
+Evidence: public-upload-boundaries.json. Separate generated disposable credentials;
+student task2 and its attachment were not changed. No password/JWT values recorded.
+
+Scope limits retained: Render Free sleep pauses in-process cron; local scheduled log
+and job unit tests remain the Bonus14 proof. Public multi-instance caching/pubsub and
+process-local rate limits are not presented as distributed guarantees. Render/Fly.io
+permission is course guidance relayed by the student, not a forged instructor message.
+Student code-understanding review and Moodle submission are not marked complete by this
+technical review. Exact awarded marks are determined by the instructor.

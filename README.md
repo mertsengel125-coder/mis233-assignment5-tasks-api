@@ -5,9 +5,9 @@ MIS233 Assignment 5. TypeScript on Deno 2, Hono, Drizzle and SQLite/libSQL.
 ## Current verification and remaining work
 
 The required API and locally verifiable bonuses are implemented; the last local, clean
-archive and CI verification passed all 94 tests. The public API is now running on Render
-from the Docker image with a hosted Turso libSQL database:
-https://mis233-assignment5-tasks-api.onrender.com
+archive and CI verification passed 94 tests; the final pre-submission regression review
+now passes 95 tests locally. The public API is now running on Render from the Docker image
+with a hosted Turso libSQL database: https://mis233-assignment5-tasks-api.onrender.com
 
 On 6 December 2026 the student demonstrated Swagger registration, login, Authorize, owned
 CRUD/restore, logout rejection, second-user isolation and image upload/download. The
@@ -218,14 +218,14 @@ durable cleanup failures.
 ## Tests and coverage
 
 `tests/auth_test.ts` and `tests/tasks_test.ts` cover the required routes and failures.
-`bonus_test.ts`, `cache_upload_test.ts`, `cache_failure_test.ts`, `pool_test.ts`,
-`integration_test.ts` and `websocket_test.ts` cover the bonuses and their interactions.
-Failure tests check both status and error structure. Tests also assert unchanged data
-after rejected cross-user requests.
+`bonus_test.ts`, `cache_upload_test.ts`, `cache_failure_test.ts`, `cache_overlap_test.ts`,
+`pool_test.ts`, `integration_test.ts` and `websocket_test.ts` cover the bonuses and their
+interactions. Failure tests check both status and error structure. Tests also assert
+unchanged data after rejected cross-user requests.
 
 ```sh
 deno test -A --unstable-kv --coverage=coverage
-deno coverage coverage --include='src/' --exclude='src/main.ts'
+deno coverage coverage --include='src/' --exclude='src/main.ts|/ui/'
 ```
 
 The recorded coverage table is in `evidence/coverage.txt`. It covers imported source
@@ -417,6 +417,12 @@ cold-instance test verifies both. Storing images in SQL increases DB size/transf
 the 1 MB cap bounds that choice. Signature checking is stronger than trusting MIME but is
 not a full image decoder or malware scanner.
 
+A further independent public upload audit checked the exact 1,000,000-byte boundary and
+byte-for-byte download, 1,000,001-byte rejection (413), bad MIME/signature (415), missing
+file (400), metadata cache refresh and replacement with a small image. All 16 HTTP checks
+passed; the original student's task and image were untouched. See
+evidence/public-upload-boundaries.json.
+
 ## Bonus 13: WebSocket live updates
 
 JWT is checked before upgrade. Sockets are keyed by user ID and removed on disconnect.
@@ -484,6 +490,13 @@ PUT/DELETE/restore requests: committed SQL writes remain successful, safe diagno
 logged, and a dirty key bypasses cached data until invalidation succeeds. Cache read/fill
 failures fall back to SQL; an SQL failure still propagates without a second DB read. An
 older in-flight read cannot refill a dirty key.
+
+The final pre-submission review found an overlapping invalidation failure: an older
+successful invalidation could erase the dirty marker belonging to a newer failed one. An
+in-flight read could then refill stale data. Each invalidation now owns a unique marker
+and only clears that marker if it is still current. The deterministic regression uses real
+KV and SQL with delayed operations; it failed before the fix and passes after. See
+tests/cache_overlap_test.ts and evidence/pre-submission-review.txt.
 
 The stored revisions and pending in-memory dirty keys have a space cost. The dirty marker
 is process-local; a restart during a failed invalidation can retain an old KV value until
@@ -681,6 +694,13 @@ submission.
     `Example Value` section was initially mistaken for an executed response. The student
     then checked `Server response` after Execute and observed real status/body results.
     These actions are attributed to the student in the manual evidence file.
+
+12. **Overlapping cache invalidations (final 6 December review).** A new fault/race
+    regression reported `AssertionError: Values are not equal.` with actual
+    `Study MIS233`, expected `Latest committed row`. An older successful invalidation had
+    cleared a newer failure marker, allowing an old read to refill the cache. Each
+    invalidation now owns a unique marker; a success clears only its own current marker.
+    The regression and all 95 tests pass after the fix.
 
 ## Measured SQL results
 

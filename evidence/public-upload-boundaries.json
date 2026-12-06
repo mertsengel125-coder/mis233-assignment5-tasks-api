@@ -1,0 +1,214 @@
+{
+  "base": "https://mis233-assignment5-tasks-api.onrender.com",
+  "capturedAt": "2026-12-06T00:09:58.477571+00:00",
+  "note": "Real curl requests against a separate disposable audit account. Tokens/passwords redacted. Original student task2 untouched; boundary payload is a valid small PNG with trailing padding. Final replacement is small and task soft-deleted.",
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/auth/register",
+      "expected": 201,
+      "actual": 201,
+      "response": {
+        "id": 6,
+        "email": "upload-audit-8048e0f1c055@example.com"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/auth/login",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "token": "[REDACTED]"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "expected": 201,
+      "actual": 201,
+      "response": {
+        "id": 12,
+        "userId": 6,
+        "title": "Public exact upload boundary audit",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": null,
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796515794
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/12",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "id": 12,
+        "userId": 6,
+        "title": "Public exact upload boundary audit",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": null,
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796515794
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/12/attachment",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "id": 12,
+        "userId": 6,
+        "title": "Public exact upload boundary audit",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": "b5d43b0d-3ca1-434d-96e9-8f5a44d48210.png",
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796515794
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/12",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "id": 12,
+        "userId": 6,
+        "title": "Public exact upload boundary audit",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": "b5d43b0d-3ca1-434d-96e9-8f5a44d48210.png",
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796515794
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/12/attachment",
+      "expected": 200,
+      "actual": 200,
+      "bytes": 1000000,
+      "sha256": "018bcdb117f2e0c0b47d22169508ebb1e64f020779b2ec2a4a86053a4122d0c0"
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/12/attachment",
+      "expected": 413,
+      "actual": 413,
+      "response": {
+        "error": "file too large",
+        "issues": [],
+        "requestId": "5ad44d08-4479-4582-a9aa-166bc38b6343"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/12/attachment",
+      "expected": 415,
+      "actual": 415,
+      "response": {
+        "error": "unsupported file type",
+        "issues": [],
+        "requestId": "0c2fd4b7-d345-4126-90cd-719e78aec8fa"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/12/attachment",
+      "expected": 415,
+      "actual": 415,
+      "response": {
+        "error": "file content does not match its type",
+        "issues": [],
+        "requestId": "b38d6785-20fa-4452-a243-60dddf08cfd7"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/12/attachment",
+      "expected": 400,
+      "actual": 400,
+      "response": {
+        "error": "file required",
+        "issues": [],
+        "requestId": "4119e0cd-e268-4048-8f93-d9045ced885f"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/12/attachment",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "id": 12,
+        "userId": 6,
+        "title": "Public exact upload boundary audit",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": "149c61ec-61e6-4a8d-aeef-83df30fb7fa3.png",
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796515794
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/12",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "id": 12,
+        "userId": 6,
+        "title": "Public exact upload boundary audit",
+        "dueDate": null,
+        "deletedAt": null,
+        "completedAt": null,
+        "attachment": "149c61ec-61e6-4a8d-aeef-83df30fb7fa3.png",
+        "status": "todo",
+        "priority": "medium",
+        "createdAt": 1796515794
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/12/attachment",
+      "expected": 200,
+      "actual": 200,
+      "bytes": 68,
+      "sha256": "fc38a84fdffa1b41f1fe8298f3f7532f6d9ee3b67388c21fd70dfebf78948026"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/12",
+      "expected": 200,
+      "actual": 200,
+      "response": {
+        "ok": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/12/attachment",
+      "expected": 404,
+      "actual": 404,
+      "response": {
+        "error": "attachment not found",
+        "issues": [],
+        "requestId": "69757741-a942-4e79-9a5c-60d56a5e9a0a"
+      }
+    }
+  ]
+}
