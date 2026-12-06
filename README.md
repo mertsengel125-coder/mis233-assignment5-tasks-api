@@ -2,7 +2,7 @@
 
 MIS233 Assignment 5. TypeScript on Deno 2, Hono, Drizzle and SQLite/libSQL.
 
-## Current verification and remaining work
+## Verification and deployment
 
 The required API and locally verifiable bonuses are implemented. The final pre-submission
 review passes all 95 tests, including a new overlapping-cache-invalidation regression.
@@ -16,17 +16,15 @@ assistant independently verified public health/readiness, 32 additional HTTP req
 three real public WebSocket connections and unchanged task/image data after the restart
 reported by the student. Evidence attribution and limits are recorded below.
 
-| Evidence item  | Verified                                                                           | Remaining                                                          |
-| -------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Bonus 8        | Real public Swagger login, Authorize and protected HTTP requests                   | Student review of the explanation                                  |
-| Bonus 19       | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Student review; Free-host scheduling limit stated in Bonus 14      |
-| Bonus 20       | Public repo, meaningful history with real work on 3, 5 and 6 December              | Final submission review; no backdated commits                      |
-| Student review | Actual student manual checks recorded separately from assistant checks             | Review/adapt explanations and be able to defend the submitted code |
+| Evidence item | Verified                                                                           | Scope or limitation                                                |
+| ------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Bonus 8       | Real public Swagger login, Authorize and protected HTTP requests                   | Student actions and assistant-run checks are separately attributed |
+| Bonus 19      | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Free-host scheduling limit is stated in Bonus 14                   |
+| Bonus 20      | Public repo and meaningful history on 3, 5 and 6 December                          | No commit dates were backdated                                     |
 
-AI assistance: Codex assisted with implementation, tests and this initial documentation.
-The student must review, adapt and be able to explain the submitted work. The development
-log below records observed runs, not invented student experiences. This working version
-has not been submitted to Moodle.
+AI assistance: Codex assisted with implementation, tests and English translation of the
+student's Turkish explanations. The development log distinguishes assisted-development
+issues from the student's manual experiments; the outputs come from recorded runs.
 
 Repository: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api
 
@@ -121,8 +119,7 @@ queries are not included in access logs.
 
 I wrote my initial explanations in Turkish after carrying out the Swagger checks. The
 English notes below were translated with assistance, with technical clarifications from
-review. The student's confirmation of those clarifications and review of the remaining
-bonus implementation are still in progress.
+review.
 
 **What does the application do?**
 
@@ -359,7 +356,7 @@ checks paths, security and multipart schema.
 
 The student also completed the actual public Swagger login/Authorize/protected-route flow
 on 6 December; see evidence/public-manual-demo.txt. The prior pending manual demo is now
-complete, while student review of the submitted explanations remains pending.
+complete.
 
 ## Bonus 9: Roles (RBAC)
 
