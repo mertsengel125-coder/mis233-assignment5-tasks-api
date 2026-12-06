@@ -1,3 +1,3 @@
-Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47443737041
-2026-12-04T23:05:47.9214068Z First register: 201. Same email after container replacement: 409.
-2026-12-04T23:05:47.9472386Z Image size: 102916808 bytes; user: deno
+Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47586544692
+2026-12-06T00:13:46.0589576Z First register: 201. Same email after container replacement: 409.
+2026-12-06T00:13:46.1041320Z Image size: 102913686 bytes; user: deno

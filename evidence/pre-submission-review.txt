@@ -29,3 +29,16 @@ process-local rate limits are not presented as distributed guarantees. Render/Fl
 permission is course guidance relayed by the student, not a forged instructor message.
 Student code-understanding review and Moodle submission are not marked complete by this
 technical review. Exact awarded marks are determined by the instructor.
+
+Clean boot: exact deno task dev command was run in a fresh path containing spaces,
+with node/npm absent from PATH. Setup created.env mode0600; health/readiness200,
+register201, login200 and one owned welcome task were observed. Fresh DB has the four
+current tables, ten task columns, SQL createdAt default and no sessions table.
+Temporary dev process group was stopped. Evidence: clean-start-check.json.
+Source d20b267 CI run47586544692 passed verify and Docker build/non-root/persistence.
+Image102913686bytes, user deno; register201 ->container replacement ->duplicate409.
+
+The student confirmed source d20b267 and Live in Render. Following this report,
+independent public health/readiness/login returned200; original task2 metadata and
+338637-byte attachment SHA256 still matched the earlier baseline. No student data
+was changed. Details: public-final-smoke.json.

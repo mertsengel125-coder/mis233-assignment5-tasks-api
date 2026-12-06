@@ -4,10 +4,11 @@ MIS233 Assignment 5. TypeScript on Deno 2, Hono, Drizzle and SQLite/libSQL.
 
 ## Current verification and remaining work
 
-The required API and locally verifiable bonuses are implemented; the last local, clean
-archive and CI verification passed 94 tests; the final pre-submission regression review
-now passes 95 tests locally. The public API is now running on Render from the Docker image
-with a hosted Turso libSQL database: https://mis233-assignment5-tasks-api.onrender.com
+The required API and locally verifiable bonuses are implemented. The final pre-submission
+review passes all 95 tests, including a new overlapping-cache-invalidation regression.
+GitHub CI also verified this implementation and rebuilt/tested its Docker image. The
+public API runs on Render from the Docker image with a hosted Turso libSQL database:
+https://mis233-assignment5-tasks-api.onrender.com
 
 On 6 December 2026 the student demonstrated Swagger registration, login, Authorize, owned
 CRUD/restore, logout rejection, second-user isolation and image upload/download. The
@@ -508,7 +509,7 @@ cache consistency.
 
 The GitHub Actions docker job built and ran the image as user deno, created a named
 volume, registered a user, replaced the container and verified duplicate registration
-returned 409. Actual outputs are in evidence/docker. Latest recorded image size: 102916808
+returned 409. Actual outputs are in evidence/docker. Latest recorded image size: 102913686
 bytes, user: deno. The dependency-install layer precedes source copies to reuse cache. A
 smaller runtime-only manifest/build stage could avoid shipping tooling dependencies; no
 unmeasured size saving is claimed.
@@ -561,13 +562,13 @@ First register: 201. Same email after container replacement: 409.
 The latest reviewed implementation was also rebuilt and tested; its actual job excerpt is:
 
 ```text
-Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47443737041
-2026-12-04T23:05:47.9214068Z First register: 201. Same email after container replacement: 409.
-2026-12-04T23:05:47.9472386Z Image size: 102916808 bytes; user: deno
+Run: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47586544692
+2026-12-06T00:13:46.0589576Z First register: 201. Same email after container replacement: 409.
+2026-12-06T00:13:46.1041320Z Image size: 102913686 bytes; user: deno
 ```
 
 The original response bodies above are from run 47062953354; the latest excerpt identifies
-run 47443737041 (implementation fc6968f). No response body was reconstructed or invented.
+run 47586544692 (implementation d20b267). No response body was reconstructed or invented.
 
 ## Bonus 18: Continuous integration
 
@@ -577,12 +578,12 @@ test step failed while preceding checks succeeded. Main excludes that test and i
 submission branch.
 
 - Green run (verification + Docker):
-  https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47443737041
+  https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47586544692
 - Intentional red run:
   https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47063329991
 
-These are genuine recorded runs. The green link verifies implementation commit fc6968f,
-including all 94 tests, real WebSocket integration, Docker build, non-root execution and
+These are genuine recorded runs. The green link verifies implementation commit d20b267,
+including all 95 tests, real WebSocket integration, Docker build, non-root execution and
 volume persistence. The previous 91-test audit run is also preserved:
 https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api/actions/runs/47159835894.
 Later documentation-only commits may have separate CI runs.

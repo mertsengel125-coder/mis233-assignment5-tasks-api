@@ -1,0 +1,15 @@
+{
+  "exactCommand": "deno task dev",
+  "pathContainsSpaces": true,
+  "nodeAndNpmAbsentFromPATH": true,
+  "freshEnvMode": "0600",
+  "health": 200,
+  "readyz": 200,
+  "register": 201,
+  "login": 200,
+  "ownedWelcomeTaskCount": 1,
+  "tasksColumnCount": 10,
+  "currentSchemaTablesPresent": true,
+  "sessionTableAbsentAfterJWTMigration": true,
+  "stoppedAfterCheck": true
+}

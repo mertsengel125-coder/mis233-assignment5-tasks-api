@@ -1,0 +1,14 @@
+{
+  "capturedAt": "2026-12-06T00:16:47.508486+00:00",
+  "base": "https://mis233-assignment5-tasks-api.onrender.com",
+  "health": 200,
+  "readiness": 200,
+  "login": 200,
+  "originalStudentTaskId": 2,
+  "originalTaskMetadataUnchanged": true,
+  "originalAttachmentBytes": 338637,
+  "originalAttachmentSha256Unchanged": true,
+  "deploymentSourceReportedByStudent": "d20b267",
+  "deploymentStateReportedByStudent": "Live",
+  "note": "Read-only smoke checks after student confirmed corrected source Live. JWT/password not recorded; reported Render state distinguished from HTTP observations."
+}
