@@ -10,21 +10,21 @@ GitHub CI also verified this implementation and rebuilt/tested its Docker image.
 public API runs on Render from the Docker image with a hosted Turso libSQL database:
 https://mis233-assignment5-tasks-api.onrender.com
 
-On 6 December 2026 the student demonstrated Swagger registration, login, Authorize, owned
-CRUD/restore, logout rejection, second-user isolation and image upload/download. The
-assistant independently verified public health/readiness, 32 additional HTTP requests,
-three real public WebSocket connections and unchanged task/image data after the restart
-reported by the student. Evidence attribution and limits are recorded below.
+On 6 December 2026 I tested registration, login, Authorize, my own tasks' CRUD/restore,
+logout rejection, second-user isolation and image upload/download through Swagger. Codex
+separately ran public health/readiness checks, 32 additional HTTP requests, three real
+public WebSocket connections and a task/image comparison after I restarted the service.
+The evidence below distinguishes my manual checks from Codex-run checks.
 
-| Evidence item | Verified                                                                           | Scope or limitation                                                |
-| ------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Bonus 8       | Real public Swagger login, Authorize and protected HTTP requests                   | Student actions and assistant-run checks are separately attributed |
-| Bonus 19      | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Free-host scheduling limit is stated in Bonus 14                   |
-| Bonus 20      | Public repo and meaningful history on 3, 5 and 6 December                          | No commit dates were backdated                                     |
+| Evidence item | Verified                                                                           | Scope or limitation                                              |
+| ------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Bonus 8       | Real public Swagger login, Authorize and protected HTTP requests                   | My manual actions and Codex-run checks are separately attributed |
+| Bonus 19      | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Free-host scheduling limit is stated in Bonus 14                 |
+| Bonus 20      | Public repo and meaningful history on 3, 5 and 6 December                          | No commit dates were backdated                                   |
 
-AI assistance: Codex assisted with implementation, tests and English translation of the
-student's Turkish explanations. The development log distinguishes assisted-development
-issues from the student's manual experiments; the outputs come from recorded runs.
+AI assistance: I used Codex for help with implementation, tests and translating my Turkish
+explanations into English. The development log distinguishes assisted-development issues
+from my manual experiments; the outputs come from recorded runs.
 
 Repository: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api
 
@@ -354,9 +354,8 @@ describe image bytes. `evidence/openapi.json` is a real snapshot. `/docs` loads 
 from its pinned major CDN URL and needs network access for those assets. The docs test
 checks paths, security and multipart schema.
 
-The student also completed the actual public Swagger login/Authorize/protected-route flow
-on 6 December; see evidence/public-manual-demo.txt. The prior pending manual demo is now
-complete.
+I also tested the public Swagger login/Authorize/protected-route flow on 6 December; see
+evidence/public-manual-demo.txt for my manual results.
 
 ## Bonus 9: Roles (RBAC)
 
@@ -418,7 +417,7 @@ not a full image decoder or malware scanner.
 A further independent public upload audit checked the exact 1,000,000-byte boundary and
 byte-for-byte download, 1,000,001-byte rejection (413), bad MIME/signature (415), missing
 file (400), metadata cache refresh and replacement with a small image. All 16 HTTP checks
-passed; the original student's task and image were untouched. See
+passed; my original task and image were untouched. See
 evidence/public-upload-boundaries.json.
 
 ## Bonus 13: WebSocket live updates
@@ -590,10 +589,10 @@ Later documentation-only commits may have separate CI runs.
 Public API: https://mis233-assignment5-tasks-api.onrender.com Public docs:
 https://mis233-assignment5-tasks-api.onrender.com/docs
 
-The student signed in to Deno Deploy but its console displayed **New signups are closed**
-and refused new organizations. The student relayed course guidance allowing a Docker image
-on Render or Fly.io instead; this submission uses Render's Docker deployment with Turso.
-This is not presented as a deployment on Deno Deploy.
+I signed in to Deno Deploy, but the console displayed **New signups are closed** and
+refused new organizations. My course group relayed guidance allowing a Docker image on
+Render or Fly.io instead, so I used Render's Docker deployment with Turso. This submission
+runs on Render.
 
 Actual setup on 6 December 2026:
 
@@ -606,13 +605,13 @@ Actual setup on 6 December 2026:
    CRON_SCHEDULE=`0 3 * * *`. Secrets are stored in Render configuration, not Git.
 4. Use /readyz as the health check. Startup applied generated migrations to the remote DB.
 5. Render showed Deploy succeeded / Live for source 3817e13. Public health and readiness
-   returned 200. Student Swagger checks and independent public HTTP/WSS checks followed.
-6. The student restarted the service and reported Live again. Independent curl reads then
-   returned the same task2 metadata and the same 338637-byte attachment, with SHA256
+   returned 200. My Swagger checks and separate Codex-run public HTTP/WSS checks followed.
+6. I restarted the service and saw Live again. Separate Codex-run curl reads then returned
+   the same task2 metadata and the same 338637-byte attachment, with SHA256
    `4376305a3af12b2178c4469cc4f1dbcb479b1c55b09771a45b87c565e9df7f4d`.
 
-Evidence: evidence/public-manual-demo.txt (student actions),
-evidence/public-gap-check.json (32 assistant curl requests),
+Evidence: evidence/public-manual-demo.txt (my manual actions),
+evidence/public-gap-check.json (32 Codex-run curl requests),
 evidence/public-websocket-check.json (actual public WSS), and
 evidence/public-restart-check.json (before/after image and metadata comparison). The
 reported platform restart was not independently fetched through Render's API. Matching
@@ -631,13 +630,14 @@ The repository above is public as requested. Main retains separate commits for t
 starter, required session implementation, bonus services, tests/CI, and
 evidence/documentation. The intentional CI failure is isolated in its branch. .env,
 database files, uploads, dependencies and coverage are ignored. History contains real work
-on 3, 5 and 6 December 2026. Student review and further changes are recorded at their real
-times; no author dates were rewritten.
+on 3, 5 and 6 December 2026. My review and subsequent changes use their actual dates; no
+author dates were rewritten.
 
 ## My own log
 
-These are observed assisted-development issues. Review them against the files before
-submission.
+This log records issues from assisted development and my manual verification. The
+automated failures below were captured during Codex-assisted implementation and review;
+entries 10 and 11 describe my own deployment and Swagger experience.
 
 1. **Dependency download in the restricted shell.**
    `dns error: failed to lookup address information:
@@ -683,15 +683,15 @@ submission.
    updates/deletion/restore, read/fill failures and in-flight reads. Restart/distributed
    limitations are stated in Bonus 16 rather than claiming stronger guarantees.
 
-10. **Deno Deploy account restriction (6 December).** The student's console displayed
-    `New signups are closed` and said new organizations cannot be created. Course guidance
-    relayed by the student permitted Docker on Render/Fly.io. The existing tested
+10. **Deno Deploy account restriction (6 December).** When I signed in, the console showed
+    `New signups are closed` and said new organizations cannot be created. I relayed the
+    guidance from my course group permitting Docker on Render/Fly.io. The existing tested
     Dockerfile was deployed on Render with remote Turso; public readiness returned 200.
     Render Free's ephemeral storage and idle-sleep limits are explicitly documented above.
-11. **Swagger examples versus actual responses.** During the student's manual checks, the
-    `Example Value` section was initially mistaken for an executed response. The student
-    then checked `Server response` after Execute and observed real status/body results.
-    These actions are attributed to the student in the manual evidence file.
+11. **Swagger examples versus actual responses.** During my manual checks, I initially
+    mistook `Example Value` for an executed response. I then checked `Server response`
+    after Execute and read the actual status and response body. My results are recorded in
+    the manual evidence file.
 
 12. **Overlapping cache invalidations (final 6 December review).** A new fault/race
     regression reported `AssertionError: Values are not equal.` with actual
