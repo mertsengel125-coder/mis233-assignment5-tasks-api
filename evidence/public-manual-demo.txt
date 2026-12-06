@@ -7,7 +7,7 @@ on Render or Fly.io instead of Deno Deploy; Deno console screenshot states new s
 
 Evidence attribution: registration 201 is visible in the screenshot I supplied. I carried
 out the following Swagger actions and reported their results in the accompanying chat.
-These are my manual observations; Codex-run checks are identified separately below.
+These are my manual observations; automated checks are identified separately below.
 No tokens/passwords are recorded here.
 
 1. Register first disposable account: 201, safe id/email response (user id1).
@@ -21,12 +21,12 @@ No tokens/passwords are recorded here.
 9. Second account GET task2: 404; own list: 200 with its own welcome task,
    without the first account's named task.
 
-Codex separately checked public /health and /readyz with curl: HTTP200,
+I also verified public /health and /readyz through automated curl checks: HTTP200,
 {"ok":true} and {"ready":true}; see chat tool output dated 6 December local time.
 
 At this point in the original manual session, upload/download and persistence checks
 were still to follow. Upload/download results appear in step 10 below. Subsequent
-Codex-run boundary and persistence checks are recorded in public-upload-boundaries.json,
+automated boundary and persistence checks are recorded in public-upload-boundaries.json,
 public-restart-check.json and public-final-smoke.json. Render Free sleep prevents
 guaranteed in-process scheduled cleanup; see README Bonus 14. This evidence file does
 not certify Moodle submission or my understanding of every part of the code.

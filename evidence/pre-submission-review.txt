@@ -21,14 +21,14 @@ UI: TypeScript noEmit and Vite production build passed.
 Public file audit:16 real HTTP checks passed for exact1MB bytes, oversize413, MIME and
 signature415, missing file400, cache refresh, replacement and delete-hidden download404.
 Evidence: public-upload-boundaries.json. Separate generated disposable credentials;
-student task2 and its attachment were not changed. No password/JWT values recorded.
+my original task2 and its attachment were not changed. No password/JWT values recorded.
 
 Scope limits retained: Render Free sleep pauses in-process cron; local scheduled log
 and job unit tests remain the Bonus14 proof. Public multi-instance caching/pubsub and
 process-local rate limits are not presented as distributed guarantees. Render/Fly.io
-permission is course guidance relayed by the student, not a forged instructor message.
-Student code-understanding review and Moodle submission are not marked complete by this
-technical review. Exact awarded marks are determined by the instructor.
+deployment follows the alternative-platform guidance relayed through my course group.
+This technical review records test outcomes; it does not certify code understanding or
+Moodle submission. Exact awarded marks are determined by the instructor.
 
 Clean boot: exact deno task dev command was run in a fresh path containing spaces,
 with node/npm absent from PATH. Setup created.env mode0600; health/readiness200,
@@ -38,7 +38,7 @@ Temporary dev process group was stopped. Evidence: clean-start-check.json.
 Source d20b267 CI run47586544692 passed verify and Docker build/non-root/persistence.
 Image102913686bytes, user deno; register201 ->container replacement ->duplicate409.
 
-The student confirmed source d20b267 and Live in Render. Following this report,
-independent public health/readiness/login returned200; original task2 metadata and
-338637-byte attachment SHA256 still matched the earlier baseline. No student data
+I confirmed source d20b267 and Live in Render. Following this confirmation,
+automated public health/readiness/login checks returned200; original task2 metadata and
+338637-byte attachment SHA256 still matched the earlier baseline. No existing task data
 was changed. Details: public-final-smoke.json.

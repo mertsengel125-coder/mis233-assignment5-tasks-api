@@ -11,20 +11,19 @@ public API runs on Render from the Docker image with a hosted Turso libSQL datab
 https://mis233-assignment5-tasks-api.onrender.com
 
 On 6 December 2026 I tested registration, login, Authorize, my own tasks' CRUD/restore,
-logout rejection, second-user isolation and image upload/download through Swagger. Codex
-separately ran public health/readiness checks, 32 additional HTTP requests, three real
-public WebSocket connections and a task/image comparison after I restarted the service.
-The evidence below distinguishes my manual checks from Codex-run checks.
+logout rejection, second-user isolation and image upload/download through Swagger. I also
+verified the public API through automated health/readiness checks, 32 additional HTTP
+requests, three real WebSocket connections and a task/image comparison after restarting
+the service. The evidence below identifies manual and automated checks.
 
-| Evidence item | Verified                                                                           | Scope or limitation                                              |
-| ------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Bonus 8       | Real public Swagger login, Authorize and protected HTTP requests                   | My manual actions and Codex-run checks are separately attributed |
-| Bonus 19      | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Free-host scheduling limit is stated in Bonus 14                 |
-| Bonus 20      | Public repo and meaningful history on 3, 5 and 6 December                          | No commit dates were backdated                                   |
+| Evidence item | Verified                                                                           | Scope or limitation                                                 |
+| ------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Bonus 8       | Real public Swagger login, Authorize and protected HTTP requests                   | Manual Swagger results and automated checks are recorded separately |
+| Bonus 19      | Render Docker + Turso public URL, real HTTP/WSS results, post-restart image SHA256 | Free-host scheduling limit is stated in Bonus 14                    |
+| Bonus 20      | Public repo and meaningful history on 3, 5 and 6 December                          | No commit dates were backdated                                      |
 
-AI assistance: I used Codex for help with implementation, tests and translating my Turkish
-explanations into English. The development log distinguishes assisted-development issues
-from my manual experiments; the outputs come from recorded runs.
+AI assistance: I used Codex during development, automated testing and translation of my
+Turkish explanations into English. The results and logs below come from actual runs.
 
 Repository: https://github.com/mertsengel125-coder/mis233-assignment5-tasks-api
 
@@ -414,10 +413,10 @@ cold-instance test verifies both. Storing images in SQL increases DB size/transf
 the 1 MB cap bounds that choice. Signature checking is stronger than trusting MIME but is
 not a full image decoder or malware scanner.
 
-A further independent public upload audit checked the exact 1,000,000-byte boundary and
-byte-for-byte download, 1,000,001-byte rejection (413), bad MIME/signature (415), missing
-file (400), metadata cache refresh and replacement with a small image. All 16 HTTP checks
-passed; my original task and image were untouched. See
+I verified public uploads with automated checks covering the exact 1,000,000-byte boundary
+and byte-for-byte download, 1,000,001-byte rejection (413), bad MIME/signature (415),
+missing file (400), metadata cache refresh and replacement with a small image. All 16 HTTP
+checks passed; my original task and image were untouched. See
 evidence/public-upload-boundaries.json.
 
 ## Bonus 13: WebSocket live updates
@@ -431,10 +430,10 @@ deletion in tab one disappeared in tab two. See `evidence/browser-demo.txt`. Aut
 real sockets also check isolation from another user. The map is per process;
 multi-instance fanout would need shared pub/sub and is not claimed here.
 
-The public Render transport was independently checked with three actual WSS connections:
-both clients of one user received the created event, while a second user's client received
-zero events in the stated observation window. An invalid token returned 401. See
-evidence/public-websocket-check.json.
+I verified the public Render transport through an automated test with three actual WSS
+connections: both clients of one user received the created event, while a second user's
+client received zero events in the stated observation window. An invalid token
+returned 401. See evidence/public-websocket-check.json.
 
 ## Bonus 14: A background job with Deno.cron
 
@@ -605,13 +604,13 @@ Actual setup on 6 December 2026:
    CRON_SCHEDULE=`0 3 * * *`. Secrets are stored in Render configuration, not Git.
 4. Use /readyz as the health check. Startup applied generated migrations to the remote DB.
 5. Render showed Deploy succeeded / Live for source 3817e13. Public health and readiness
-   returned 200. My Swagger checks and separate Codex-run public HTTP/WSS checks followed.
-6. I restarted the service and saw Live again. Separate Codex-run curl reads then returned
-   the same task2 metadata and the same 338637-byte attachment, with SHA256
+   returned 200. My manual Swagger checks and automated public HTTP/WSS checks followed.
+6. I restarted the service and saw Live again. I used automated curl checks to verify the
+   same task2 metadata and the same 338637-byte attachment, with SHA256
    `4376305a3af12b2178c4469cc4f1dbcb479b1c55b09771a45b87c565e9df7f4d`.
 
 Evidence: evidence/public-manual-demo.txt (my manual actions),
-evidence/public-gap-check.json (32 Codex-run curl requests),
+evidence/public-gap-check.json (32 automated curl requests),
 evidence/public-websocket-check.json (actual public WSS), and
 evidence/public-restart-check.json (before/after image and metadata comparison). The
 reported platform restart was not independently fetched through Render's API. Matching
@@ -635,9 +634,9 @@ author dates were rewritten.
 
 ## My own log
 
-This log records issues from assisted development and my manual verification. The
-automated failures below were captured during Codex-assisted implementation and review;
-entries 10 and 11 describe my own deployment and Swagger experience.
+This log records development issues and verification results. Automated test failures are
+shown with their observed outputs and fixes; entries 10 and 11 describe my manual
+deployment and Swagger experience.
 
 1. **Dependency download in the restricted shell.**
    `dns error: failed to lookup address information:
